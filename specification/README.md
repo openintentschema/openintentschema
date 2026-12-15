@@ -1,6 +1,6 @@
 # specification
 
-- `ois-spec-v0.1-draft5.md`: Open Intent Schema Specification v0.1, working draft 5 (see its
+- `ois-spec-v0.2-draft6.md`: Open Intent Schema Specification v0.2, working draft 6 (see its
   change history). Licensed under CC BY 4.0 (`../LICENSE-docs`).
 - `archive/`: earlier drafts as published, frozen; the website shows them under
   `/specification/v<version>/`.
@@ -18,7 +18,10 @@ branches of [tools](https://github.com/openintentschema/tools) and
 
 1. Decide every RFC the draft carries and record the decision in its issue (`../GOVERNANCE.md`).
 2. Set the date of the draft in the byline and in the change history, copy the previous draft to
-   `archive/` and list both in `../site/spec-versions.json` (`../site/README.md`).
+   `archive/` and list both in `../site/spec-versions.json` (`../site/README.md`). A draft that
+   changes what a published identifier means is a new version (`0.2`, `0.3`, …) with identifiers
+   of its own: `ois`, the schema `$id`, the passport predicate type and the method URI; the
+   files and pages of the earlier version stay published (`../site/README.md`).
 3. Merge to `main`. If the passport predicate of the keyless fixture changed,
    `fixtures/generate.py --check` fails on the branch and on `main` until the fixture is recorded
    again: run the workflow "Record the keyless signed fixtures" on `main`, commit the downloaded

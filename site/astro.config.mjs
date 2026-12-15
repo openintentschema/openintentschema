@@ -88,8 +88,8 @@ export default defineConfig({
               link: '/specification/',
               items: [
                 {
-                  label: 'Specification v0.1',
-                  translations: { de: 'Spezifikation v0.1' },
+                  label: 'Specification v0.2',
+                  translations: { de: 'Spezifikation v0.2' },
                   items: [
                     { label: 'Overview', slug: 'specification', translations: { de: 'Übersicht' } },
                     { autogenerate: { directory: 'specification' } },
@@ -99,12 +99,24 @@ export default defineConfig({
                   label: 'Reference',
                   translations: { de: 'Referenz' },
                   items: [
-                    { label: 'Passport predicate v0.1', slug: 'passport/v0.1' },
-                    { label: 'Coverage method v0.1', slug: 'methods/basic-intent-coverage/v0.1' },
+                    { label: 'Passport predicate v0.2', slug: 'passport/v0.2' },
+                    { label: 'Coverage method v0.2', slug: 'methods/basic-intent-coverage/v0.2' },
                     // published at its $id by scripts/publish-schema.mjs
-                    { label: 'JSON Schema v0.1', link: '/schema/v0.1/ois.schema.json' },
+                    { label: 'JSON Schema v0.2', link: '/schema/v0.2/ois.schema.json' },
                     { label: 'Conformance test suite', slug: 'conformance' },
                     { label: 'Profiles', slug: 'profiles' },
+                    { label: 'Regulated industries v0.2', slug: 'profiles/regulated/v0.2' },
+                    { label: 'Autonomy levels v0.1', slug: 'profiles/autonomy/v0.1' },
+                  ],
+                },
+                {
+                  label: 'Version 0.1',
+                  collapsed: true,
+                  items: [
+                    { label: 'Passport predicate v0.1', slug: 'passport/v0.1' },
+                    { label: 'Coverage method v0.1', slug: 'methods/basic-intent-coverage/v0.1' },
+                    // a frozen copy in public/schema/v0.1/
+                    { label: 'JSON Schema v0.1', link: '/schema/v0.1/ois.schema.json' },
                     { label: 'Regulated industries v0.1', slug: 'profiles/regulated/v0.1' },
                   ],
                 },

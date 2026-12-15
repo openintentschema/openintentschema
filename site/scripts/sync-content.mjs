@@ -18,8 +18,10 @@ const pages = {
   'MAINTAINERS.md': '/community/maintainers/',
   'fixtures/README.md': '/conformance/',
   'profiles/README.md': '/profiles/',
-  'profiles/regulated/v0.1/README.md': '/profiles/regulated/v0.1/',
 };
+// Every published profile version stays a page.
+const profiles = ['regulated/v0.2', 'regulated/v0.1', 'autonomy/v0.1'];
+for (const profile of profiles) pages[`profiles/${profile}/README.md`] = `/profiles/${profile}/`;
 
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 
@@ -134,10 +136,11 @@ function reference() {
   });
   const registry = titled('profiles/README.md');
   write('profiles', 'Profiles', registry.body, { source: 'profiles/README.md' });
-  const regulated = titled('profiles/regulated/v0.1/README.md');
-  write('profiles/regulated/v0.1', regulated.title, regulated.body, {
-    source: 'profiles/regulated/v0.1/README.md',
-  });
+  for (const profile of profiles) {
+    const source = `profiles/${profile}/README.md`;
+    const { title, body } = titled(source);
+    write(`profiles/${profile}`, title, body, { source });
+  }
 }
 
 for (const dir of ['specification', 'archive', 'community', 'profiles', 'conformance']) {

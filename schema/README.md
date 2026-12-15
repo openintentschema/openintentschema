@@ -12,7 +12,8 @@ specification embeds it verbatim; keep both identical as parsed JSON.
   `extensions`) are defined once in `common`. `unevaluatedProperties` needs a real 2020-12
   validator; draft-07 tooling silently accepts unknown fields.
 - References are URI strings with a fixed grammar: an `id` has no `@` or `#`, an `intentRef` is
-  `<id>@<version>`, a `criterionRef` is `<id>@<version>#<key>`. Approved intents and their criteria
+  `<id>@<version>`, a `criterionRef` is `<id>@<version>#<key>`, and `models` hold `versionedRef`
+  entries, `<id>@<version>`. Approved intents and their criteria
   carry a `digest`.
 - The schema checks structure only. Digests, the integrity rules of section 5 and references
   across records are checked by validators.
@@ -24,5 +25,8 @@ specification embeds it verbatim; keep both identical as parsed JSON.
 
 A change to the schema needs an RFC issue and updates, in one pull request, Appendix B,
 `examples/`, `fixtures/generate.py` and the change history of the specification. Check the
-examples with ajv as `.github/workflows/checks.yml` does; when the `$id` changes, change the
-`$ref` of the passport wrapper there too.
+examples with ajv as `.github/workflows/checks.yml` does.
+
+The `$id` names the version of the specification. A new version gets a new `$id`; before it
+changes, copy the published schema to `../site/public/schema/<version>/`, so that it stays
+available at its URL, and add a version of each profile that composes with the new `$id`.
