@@ -10,7 +10,9 @@ satisfy it.
 
 | Profile | URI | Status | Owner |
 | --- | --- | --- | --- |
-| [Regulated industries](regulated/v0.1/) | `https://openintentschema.io/profiles/regulated/v0.1` | example, draft | OIS editors |
+| [Regulated industries](regulated/v0.2/) | `https://openintentschema.io/profiles/regulated/v0.2` | example, draft, for OIS 0.2 | OIS editors |
+| [Regulated industries](regulated/v0.1/) | `https://openintentschema.io/profiles/regulated/v0.1` | example, for OIS 0.1 | OIS editors |
+| [Autonomy levels](autonomy/v0.1/) | `https://openintentschema.io/profiles/autonomy/v0.1` | draft, for OIS 0.2 | OIS editors |
 
 ## What a profile provides
 
@@ -20,13 +22,14 @@ satisfy it.
   `allOf` (section 10.2 says SHOULD). Constraints across records, such as who made a decision,
   stay in the document.
 - **A versioned URI.** Like the core identifiers, a published profile version never changes; a
-  change gets a new version.
+  change gets a new version. A profile schema names the core schema it composes with, so a
+  profile version is for one version of the core.
 
 ## Checking a profile
 
-The reference tools check `regulated/v0.1`: `ois validate` applies it when a record lists its
-URI, or with `--profile regulated/v0.1`. The conformance fixtures test each rule
-(`fixtures/invalid/regulated/`).
+The reference tools check `regulated/v0.2` and `autonomy/v0.1`: `ois validate` applies a profile
+when a record lists its URI, or with `--profile regulated/v0.2`. The conformance fixtures test
+each rule (`fixtures/invalid/regulated/`, `fixtures/invalid/autonomy/`).
 
 ## Registering a profile
 

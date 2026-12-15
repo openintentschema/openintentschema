@@ -10,8 +10,9 @@ manifest.json            every fixture with its description and expected reports
 valid/                   inputs that conform: no violation (warnings may be expected)
 invalid/schema/          inputs that break Appendix B
 invalid/signature/       DSSE envelopes and Sigstore bundles whose signature does not hold
-invalid/<rule>/          inputs that trigger one rule of section 5, R1 to R17
-invalid/regulated/<P…>/  inputs that break one rule of the regulated profile (profiles/regulated/v0.1)
+invalid/<rule>/          inputs that trigger one rule of section 5, R1 to R19
+invalid/regulated/<P…>/  inputs that break one rule of the regulated profile (profiles/regulated/v0.2)
+invalid/autonomy/<A…>/   inputs that break one rule of the autonomy profile (profiles/autonomy/v0.1)
 keys/                    public test keys and the Sigstore trusted root the verifier trusts
 sigstore/                input for keyless signing and the recorded Sigstore bundle
 generate.py              builds all of the above
@@ -26,7 +27,7 @@ the Sigstore trusted roots listed in `trustedRoots` as what it trusts.
 
 ```json
 {
-  "ois": "0.1",
+  "ois": "0.2",
   "trustedKeys": ["keys/agent-runtime.pub", "keys/ci-recorder.pub", "keys/passport-issuer.pub"],
   "trustedRoots": ["keys/sigstore-public-good.trusted_root.json"],
   "fixtures": [
@@ -47,7 +48,7 @@ reported, the path and the message are up to the validator. A fixture conforms w
 holds no violation.
 
 `rule` is `schema` for Appendix B, `signature` for DSSE envelopes and Sigstore bundles (section
-8.3) and `R1` to `R17` for section 5 (section 11.1). `level` is `violation`,
+8.3), `R1` to `R19` for section 5 (section 11.1) and `<profile>/<rule>` for a profile. `level` is `violation`,
 `warning` or `info` (section 11.1).
 
 Most fixtures are unsigned, so every one whose records carry a `context` expects the R12 warning
@@ -62,16 +63,19 @@ the specification disagree, the specification wins and the fixtures are wrong.
 records to each other and are checked within a bundle or a passport (`predicate.records`). The
 fixtures do not use `predicate.bundles`.
 
-**References** are the Ref-typed fields: `producedBy` and `supersedes` (intent); `producedBy`,
-`inputs`, `context`, `contextRecordedBy` (artifact); `criterion`, `test`, `subject`, `inputs`,
-`recordedBy` (evidence); `subject`, `decidedBy`, `evidence` (decision); `criterion`, `intent`,
-`subject`, `reportedBy`, `resolvedBy`, `supersedes` (finding); `intents`, `scope`, `issuedBy`
-(passport predicate). URIs such as `source`, `location`, `run`, `ticket` or `policy.id` are not
-references.
+**References** are the Ref-typed fields: `producedBy`, `models` and `supersedes` (intent);
+`producedBy`, `models`, `inputs`, `context`, `contextRecordedBy` (artifact); `criterion`, `test`,
+`subject`, `inputs`, `recordedBy` (evidence); `subject`, `decidedBy`, `models`, `authority`,
+`evidence` (decision); `criterion`, `intent`, `subject`, `reportedBy`, `resolvedBy`, `supersedes`
+(finding); `intents`, `scope`, `issuedBy` (passport predicate). URIs such as `source`,
+`location`, `run`, `ticket` or `policy.id` are not references. Neither are the entries of
+`grants.subjects` and `grants.models` on a delegation: they say what the delegation covers, are
+compared as written and need not resolve (section 4.6).
 
 **Resolution.** `<id>@<version>` resolves to the intent or actor with that `id` and `version`.
 `<id>` resolves to a record with that `id` and no `version` (artifact, evidence, decision,
-finding, human actor). A plain reference to an agent, tool or intent therefore does not resolve.
+finding, human actor). A plain reference to an agent, tool, model or intent therefore does not
+resolve.
 `<id>@<version>#<key>` resolves to the intent version and then to its criterion with that `key`.
 
 **No cascades.** A check that needs a record behind an unresolved reference is skipped. The
@@ -94,8 +98,11 @@ unresolved reference is reported once, under R10 (record missing) or R2 (criteri
 | R14 | violation | Two findings supersede the same finding. |
 | R15 | violation | A passport lists an intent version that is not `approved`, or for which a later version with status `withdrawn` exists. |
 | R15 | info | A later version is approved, by a decision made before `issuedAt`. |
-| R16 | violation | A passport without a decision with gate `release`, outcome `approved` or `passed`, whose `subject` is an artifact of kind `build` with a digest that matches a digest of the statement's `subject`. |
-| R17 | violation | An intent `digest` or criterion `digest` whose `sha256` differs from the value computed by section 6.4. |
+| R16 | violation | A passport without a decision with gate `release`, outcome `approved` or `passed`, whose `subject` is an artifact of kind `build` that covers every entry of the statement's `subject`. An entry is covered when one of its digests equals the digest of the same algorithm of that build artifact or of an artifact its `inputs` list; inputs of inputs do not count. Two release decisions that each cover a part do not add up. |
+| R17 | violation | An intent `digest` or criterion `digest` whose `sha256` differs from the value computed by section 6.4, with the statement of a criterion in its normal form. |
+| R18 | violation | A decision with `authority` that resolves to a decision which is not a delegation with outcome `approved`, whose `subject` differs from the decision's `decidedBy` as written, whose `grants.gates` lack the decision's `gate`, whose `grants.subjects` are present and lack the decision's `subject`, whose `grants.models` are present and lack an entry of the decision's `models`, whose `decidedAt` is later than the decision's, or whose `grants.validUntil` is earlier than it. Also a delegation that carries `authority`, or whose `decidedBy` and `subject` resolve to actors with the same `id`. An `authority` that does not resolve is R10's concern. |
+| R18 | info | A delegation whose `decidedBy` is not a human actor. |
+| R19 | violation | An entry of `models` on an intent, an artifact or a decision that resolves to an actor of a kind other than `model`. An artifact whose `producedBy`, or a decision whose `decidedBy`, resolves to an actor of kind `agent` and that lists no `models`. An intent without `models` is not reported. |
 
 R6 and R7 are not checked (section 5) and have no fixtures. The parts of R9 and R11 that
 Appendix B already enforces are fixtures under `invalid/schema/`.
@@ -133,7 +140,8 @@ bundle cannot be checked (warning); a bundle that does not verify counts as unsi
 Keyless signatures cannot be generated reproducibly, so they are recorded:
 `.github/workflows/sigstore-fixtures.yml` signs `sigstore/passport-predicate.json` and its bundle
 is committed as `sigstore/passport.sigstore.json`. `generate.py --check` fails when the predicate
-changed and the bundle must be recorded again. The trusted root is a snapshot of the public-good
+changed and the bundle must be recorded again; until then the two keyless fixtures are left out,
+because the recorded bundle signs a passport the current rules may no longer accept. The trusted root is a snapshot of the public-good
 instance's; it keeps verifying the recorded bundle, while bundles signed after a key rotation need
 a newer one.
 
@@ -149,10 +157,11 @@ self-declared, as for an unsigned document.
 ## Profiles
 
 A document is checked against a profile when one of its records lists the profile's URI in
-`profiles`; the profile's rules then apply to the whole document, as for the core rules. A
-validator that does not know a profile ignores it. The fixtures cover the example profile
-[regulated/v0.1](../profiles/regulated/v0.1/), whose rule IDs are `regulated/P1` to `regulated/P4`
-(level violation):
+`profiles`; the profile's rules then apply to the whole document, as for the core rules, unless
+a rule names the records it applies to. A validator that does not know a profile ignores it. The
+fixtures cover the example profile [regulated/v0.2](../profiles/regulated/v0.2/), whose rule IDs
+are `regulated/P1` to `regulated/P4`, and the profile [autonomy/v0.1](../profiles/autonomy/v0.1/)
+with `autonomy/A1` (level violation):
 
 | Rule | What the fixtures expect |
 | --- | --- |
@@ -160,11 +169,12 @@ validator that does not know a profile ignores it. The fixtures cover the exampl
 | regulated/P2 | A decision with gate `intent-approval` or `release` whose `decidedBy` resolves to an actor that is not `human`. An unresolved actor is R10's concern. |
 | regulated/P3 | A passport that is not a DSSE envelope or Sigstore bundle with at least one signature. Whether the signature holds is the `signature` rule's concern. |
 | regulated/P4 | An evidence record whose `inputs` include an artifact of kind `dataset` classified as `production`. R8 reports its warning too. |
+| autonomy/A1 | An actor of kind `agent` that lists the profile and carries no `extensions["io.openintentschema.autonomy"].level` that is an integer from 0 to 3. Agents that do not list the profile are not reported. |
 
 ## Digests
 
-Intent and criterion digests are computed by `generate.py` with RFC 8785, independently of any
-validator. Artifact and passport subject digests stand for external content that no validator
+Intent and criterion digests are computed by `generate.py` with RFC 8785, the criterion digest
+over the normal form of the statement (section 6.4), independently of any validator. Artifact and passport subject digests stand for external content that no validator
 can read; they are stable placeholder values.
 
 ## Changing fixtures

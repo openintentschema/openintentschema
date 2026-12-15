@@ -16,7 +16,7 @@ pipeline into OIS records in about 15 minutes.
 
 ## Status
 
-Specification v0.1, working draft 5, open for discussion with design partners (see the change
+Specification v0.2, working draft 6, open for discussion with design partners (see the change
 history in the specification). Any part may change before 1.0.
 
 ## Repository layout
@@ -27,7 +27,7 @@ history in the specification). Any part may change before 1.0.
 | [`schema/`](schema/) | `ois.schema.json`, the normative JSON Schema 2020-12 (Appendix B) |
 | [`examples/`](examples/) | The worked example of Appendix A |
 | [`fixtures/`](fixtures/) | The conformance test suite: valid and invalid documents with the reports a validator must give |
-| [`profiles/`](profiles/) | The registry of profiles (section 10.2), with an example profile for regulated industries |
+| [`profiles/`](profiles/) | The registry of profiles (section 10.2), with an example profile for regulated industries and the profile for autonomy levels |
 | [`site/`](site/) | The website [openintentschema.io](https://openintentschema.io): getting started, reference pages, the published schema |
 | [`.github/`](.github/) | CI for examples, fixtures and the website, and the workflow that records the keyless signed fixture; issue and pull request templates; contributing guide, Code of Conduct and security policy |
 
@@ -37,7 +37,7 @@ Producers claim a level: Level 1 Observe (emit records for existing outputs), Le
 Intent-aware (read intents, record complete context), Level 3 Attested (signed bundles and
 passports, verifiable identity).
 
-A validator checks the schema and the integrity rules R1–R17 of section 5 and reports each
+A validator checks the schema and the integrity rules R1–R19 of section 5 and reports each
 problem with its rule and level. The conformance fixtures are the test suite it must pass.
 
 The reference tools, one command `ois` with the validator (`ois validate`) and the tools that

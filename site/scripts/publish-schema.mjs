@@ -1,6 +1,6 @@
-// Publish the JSON Schema at the path its $id names (/schema/v0.1/, /schema/v0.2/, ...); a $id
-// outside openintentschema.io is not published.
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
+// Publish the JSON Schema at the path its $id names (/schema/v0.2/, ...); a $id outside
+// openintentschema.io is not published. Earlier versions are frozen copies in public/schema/.
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 
 const source = new URL('../../schema/ois.schema.json', import.meta.url);
 const { $id } = JSON.parse(readFileSync(source, 'utf8'));
@@ -11,6 +11,10 @@ if (!match) {
   process.exit(0);
 }
 
+if (existsSync(new URL(`../public/${match[1]}`, import.meta.url))) {
+  console.error(`${match[1]} is frozen in public/; a changed schema needs a new version in its $id`);
+  process.exit(1);
+}
 const target = new URL(`../dist/${match[1]}`, import.meta.url);
 mkdirSync(new URL('.', target), { recursive: true });
 copyFileSync(source, target);

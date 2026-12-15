@@ -24,6 +24,7 @@ import copy
 import hashlib
 import json
 import sys
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,7 +41,9 @@ SCHEMA = HERE.parent / "schema" / "ois.schema.json"
 
 NS = "https://ois.acme.example"
 STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
-PREDICATE_TYPE = "https://openintentschema.io/passport/v0.1"
+OIS = "0.2"
+PREDICATE_TYPE = "https://openintentschema.io/passport/v0.2"
+METHOD = "https://openintentschema.io/methods/basic-intent-coverage/v0.2"
 CRITERION_FIELDS = ("key", "statement", "notation", "kind", "target", "language")
 
 Doc = dict[str, Any]
@@ -76,10 +79,27 @@ def content_digest(label: str) -> dict[str, str]:
     return sha256(f"ois fixture content: {label}".encode())
 
 
+def normal_form(statement: str) -> str:
+    """The statement as the criterion digest reads it (section 6.4)."""
+    text = unicodedata.normalize("NFC", statement).replace("\r\n", "\n").replace("\r", "\n")
+    lines = [line.rstrip(" \t") for line in text.split("\n")]
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+    return "\n".join(lines)
+
+
+def criterion_digest(criterion: Doc, normalize: bool = True) -> dict[str, str]:
+    fields = {k: criterion[k] for k in CRITERION_FIELDS if k in criterion}
+    if normalize:
+        fields["statement"] = normal_form(fields["statement"])
+    return sha256(rfc8785.dumps(fields))
+
+
 def seal_criteria(intent: Doc) -> None:
     for criterion in intent["criteria"]:
-        fields = {k: criterion[k] for k in CRITERION_FIELDS if k in criterion}
-        criterion["digest"] = sha256(rfc8785.dumps(fields))
+        criterion["digest"] = criterion_digest(criterion)
 
 
 def seal_intent(intent: Doc) -> None:
@@ -121,7 +141,7 @@ def ref(kind: str, name: str) -> str:
 
 
 def record(type_: str, id_: str, created_at: str, **fields: Any) -> Doc:
-    return {"ois": "0.1", "type": type_, "id": id_, "createdAt": created_at, **fields}
+    return {"ois": OIS, "type": type_, "id": id_, "createdAt": created_at, **fields}
 
 
 def records(doc: Doc) -> list[Doc]:
@@ -165,6 +185,8 @@ QE_AGENT = actor_ref("qe-agent", "2.1")
 RUNTIME = actor_ref("agent-runtime", "4.3")
 DATAGEN = actor_ref("testdata-generator", "5.2")
 CI = actor_ref("ci-recorder", "1.2")
+MODEL_A = actor_ref("model-a", "2026-09")
+MODEL_B = actor_ref("model-b", "2026-08")
 ISSUER = actor_ref("passport-issuer", "1.0")
 
 INTENT = ref("intents", "INT-142")
@@ -197,24 +219,19 @@ def machine(kind: str, name: str, version: str, display: str, **fields: Any) -> 
     return record("actor", actor_ref(name), TS, kind=kind, name=display, version=version, **fields)
 
 
-def model(provider: str, name: str) -> dict[str, str]:
-    return {"provider": provider, "name": name, "version": "2026-09"}
-
-
 def actors() -> list[Doc]:
     return [
         human("po-7f3a", "PO 7f3a", operator="Team Portal"),
-        machine("agent", "requirement-agent", "1.4", "Requirement agent",
-                model=model("ExampleAI", "model-a"), autonomyLevel=1),
-        machine("agent", "dev-agent", "3.0", "Developer agent",
-                model=model("ExampleAI", "model-a"), autonomyLevel=2),
-        machine("agent", "qe-agent", "2.1", "QE agent",
-                model=model("OtherAI", "model-b"), autonomyLevel=2),
+        machine("agent", "requirement-agent", "1.4", "Requirement agent"),
+        machine("agent", "dev-agent", "3.0", "Developer agent"),
+        machine("agent", "qe-agent", "2.1", "QE agent"),
         machine("tool", "agent-runtime", "4.3", "Agent runtime and gateway",
                 identity={"issuer": "https://oidc.acme.example",
                           "subject": "spiffe://acme.example/agent-runtime"}),
         machine("tool", "testdata-generator", "5.2", "Synthetic test data generator"),
         machine("tool", "ci-recorder", "1.2", "CI evidence recorder"),
+        machine("model", "model-a", "2026-09", "model-a", operator="ExampleAI"),
+        machine("model", "model-b", "2026-08", "model-b", operator="OtherAI"),
     ]
 
 
@@ -223,9 +240,10 @@ def intent(
     status: str = "approved",
     ac2: str = AC2,
     created_at: str = "2026-10-14T09:12:00Z",
+    ac1: str = AC1,
 ) -> Doc:
     criteria = [
-        {"key": "AC-1", "statement": AC1, "notation": "gherkin", "kind": "functional",
+        {"key": "AC-1", "statement": ac1, "notation": "gherkin", "kind": "functional",
          "criticality": "high"},
         {"key": "AC-2", "statement": ac2, "notation": "ears", "kind": "functional",
          "criticality": "high"},
@@ -236,7 +254,8 @@ def intent(
     result = record(
         "intent", INTENT, created_at, version=version,
         title="Customers change their address in the portal", status=status, language="en",
-        producedBy=REQ_AGENT, source="https://jira.acme.example/browse/PORTAL-1187",
+        producedBy=REQ_AGENT, models=[MODEL_A],
+        source="https://jira.acme.example/browse/PORTAL-1187",
     )
     if version > 1:
         result["supersedes"] = intent_ref("INT-142", version - 1)
@@ -255,9 +274,12 @@ def approval(id_: str, version: int, decided_at: str = "2026-10-14T10:05:00Z") -
 
 
 def artifact(id_: str, created_at: str, kind: str, producer: str, **fields: Any) -> Doc:
+    """An artifact; one produced by an agent names the model the agent ran on (R19)."""
     location = fields.pop("location", GIT)
+    models = {DEV_AGENT: [MODEL_A], QE_AGENT: [MODEL_B]}.get(producer)
     return record("artifact", id_, created_at, kind=kind, location=location,
-                  **fields, digest=content_digest(id_), producedBy=producer)
+                  **fields, digest=content_digest(id_), producedBy=producer,
+                  **({"models": models} if models else {}))
 
 
 def base_records() -> list[Doc]:
@@ -316,14 +338,13 @@ def passport_records() -> list[Doc]:
 
 
 def passport(recs: list[Doc] | None = None) -> Doc:
-    coverage = [{"name": "intentCoverage", "value": 0.5,
-                 "method": "https://openintentschema.io/methods/basic-intent-coverage/v0.1"}]
+    coverage = [{"name": "intentCoverage", "value": 0.5, "method": METHOD}]
     statement = {
         "_type": STATEMENT_TYPE,
         "subject": [{"name": "customer-portal", "digest": content_digest(BUILD)}],
         "predicateType": PREDICATE_TYPE,
         "predicate": {
-            "ois": "0.1",
+            "ois": OIS,
             "release": {"name": "customer-portal", "version": "2026.10.3"},
             "intents": [intent_ref("INT-142", 1)],
             "scope": [intent_ref("INT-142", 1, "AC-1"), intent_ref("INT-142", 1, "AC-2")],
@@ -537,12 +558,137 @@ def _() -> Doc:
 def _() -> Doc:
     doc = passport()
     del doc["predicate"]["scope"]
-    method = "https://openintentschema.io/methods/basic-intent-coverage/v0.1"
     doc["predicate"]["assessments"] = [
-        {"name": "intentCoverage", "value": 0.3333, "method": method},
-        {"name": "intentCoverageWeighted", "value": 0.375, "method": method},
+        {"name": "intentCoverage", "value": 0.3333, "method": METHOD},
+        {"name": "intentCoverageWeighted", "value": 0.375, "method": METHOD},
     ]
     return doc
+
+
+AC1_LINES = (
+    "Given a logged-in customer in Z\u00fcrich\n"
+    "When they submit a valid Swiss address\n"
+    "Then the new address is saved with the chosen effective date"
+)
+AC1_REFORMATTED = (
+    "Given a logged-in customer in Zu\u0308rich  \r\n"
+    "When they submit a valid Swiss address\t\r\n"
+    "Then the new address is saved with the chosen effective date\r\n"
+)
+
+
+@fixture("valid/carry-over-reformatted-criterion.json",
+         "Version 2 writes AC-1 of version 1 with CRLF line endings, white space at the end of a "
+         "line, a trailing line break and a decomposed character. The criterion digest covers "
+         "the normal form of the statement (section 6.4), so it is the same, and evidence for "
+         "version 2 that rests on a context naming version 1 counts (R4).",
+         R12_UNSIGNED)
+def _() -> Doc:
+    recs = base_records()
+    first = next(r for r in recs if r["type"] == "intent")
+    recs[recs.index(first)] = intent(1, ac1=AC1_LINES)
+    doc = bundle(recs)
+    records(doc).append(intent(2, ac1=AC1_REFORMATTED, created_at="2026-10-19T09:00:00Z"))
+    records(doc).append(approval("DEC-78", 2, decided_at="2026-10-19T10:00:00Z"))
+    get(doc, EVIDENCE)["criterion"] = intent_ref("INT-142", 2, "AC-1")
+    return seal(doc)
+
+
+API_BUILD = ref("artifacts", "ART-306")
+WEB_BUILD = ref("artifacts", "ART-307")
+
+
+def part_build(id_: str, name: str) -> Doc:
+    return artifact(id_, "2026-10-20T16:05:00Z", "build", CI, inputs=[CODE],
+                    location=f"pkg:oci/{name}?repository_url=registry.acme.example")
+
+
+@fixture("valid/passport-several-builds.json",
+         "A release of two images. The release decision approves one build artifact whose inputs "
+         "list the two part builds, and the statement lists the parts: each subject matches an "
+         "input of the decided build (R16). The passport declares no coverage.",
+         R12_UNSIGNED)
+def _() -> Doc:
+    doc = passport()
+    release = records(doc).index(get(doc, BUILD))
+    records(doc)[release:release] = [part_build(API_BUILD, "portal-api"),
+                                     part_build(WEB_BUILD, "portal-web")]
+    get(doc, BUILD)["inputs"] = [API_BUILD, WEB_BUILD]
+    doc["subject"] = [{"name": "portal-api", "digest": content_digest(API_BUILD)},
+                      {"name": "portal-web", "digest": content_digest(WEB_BUILD)}]
+    del doc["predicate"]["assessments"]
+    return doc
+
+
+MERGE_AGENT = actor_ref("merge-agent", "4")
+DELEGATION = ref("decisions", "DEC-880")
+MERGE = ref("decisions", "DEC-881")
+
+
+def delegated_merge() -> Doc:
+    """The bundle, a delegation of the merge gate to an agent and a merge decided under it."""
+    doc = base_bundle()
+    records(doc).extend([
+        machine("agent", "merge-agent", "4", "Merge agent"),
+        record("decision", DELEGATION, "2026-10-19T09:00:00Z", gate="delegation",
+               subject=MERGE_AGENT, outcome="approved", decidedBy=PO,
+               decidedAt="2026-10-19T09:00:00Z",
+               grants={"gates": ["merge"], "subjects": [CODE], "models": [MODEL_A],
+                       "validUntil": "2026-10-19T18:00:00Z"}),
+        record("decision", MERGE, "2026-10-19T09:42:00Z", gate="merge", subject=CODE,
+               outcome="passed", decidedBy=MERGE_AGENT, decidedAt="2026-10-19T09:42:00Z",
+               models=[MODEL_A], authority=DELEGATION),
+    ])
+    return doc
+
+
+fixture("valid/delegated-merge.json",
+        "A person delegates the merge gate to an agent, for one artifact, one model and one "
+        "day; the agent's merge decision names that delegation as its authority (R18).",
+        R12_UNSIGNED)(delegated_merge)
+
+
+@fixture("valid/human-with-model.json",
+         "The test was written by a person who used a model and lists it. A human or a tool MAY "
+         "list models; only an agent must (R19).",
+         R12_UNSIGNED)
+def _() -> Doc:
+    doc = base_bundle()
+    records(doc).append(human("qe-2c9d", "QE lead 2c9d", operator="Team Portal"))
+    get(doc, TEST)["producedBy"] = QE_LEAD
+    return doc
+
+
+@fixture("valid/target-with-conditions.json",
+         "A target that states a statistic, a window and an environment, and evidence whose "
+         "measure states the same statistic over a longer window, observed in that environment "
+         "(section 4.2).",
+         R12_UNSIGNED)
+def _() -> Doc:
+    doc = base_bundle()
+    nfr = get(doc, intent_ref("INT-142", 1))["criteria"][2]
+    nfr["target"] = {"metric": "responseTime", "statistic": "p95", "operator": "lte",
+                     "value": 500, "unit": "ms", "window": "PT10M", "environment": "production"}
+    measured = evidence(ref("evidence", "EV-9022"), "NFR-1", "2026-10-20T14:45:58Z",
+                        measures=[{"name": "responseTime", "value": 420, "unit": "ms",
+                                   "statistic": "p95", "window": "PT15M"}],
+                        environment="production")
+    records(doc).insert(records(doc).index(get(doc, APPROVAL)), measured)
+    return seal(doc)
+
+
+AUTONOMY = "https://openintentschema.io/profiles/autonomy/v0.1"
+
+
+def graded_agent() -> Doc:
+    agent = copy.deepcopy(get(base_bundle(), QE_AGENT))
+    return {**agent, "profiles": [AUTONOMY],
+            "extensions": {"io.openintentschema.autonomy": {"level": 2}}}
+
+
+fixture("valid/autonomy-actor.json",
+        "An agent that lists the autonomy profile and carries its level in the profile's "
+        "extension (rule A1).")(graded_agent)
 
 
 # schema -----------------------------------------------------------------------------------
@@ -556,9 +702,10 @@ def _() -> Doc:
     return {**finding("FND-18"), "score": 7}
 
 
-@fixture("invalid/schema/wrong-ois-version.json", "ois is not \"0.1\".", SCHEMA_FAIL)
+@fixture("invalid/schema/wrong-ois-version.json",
+         "ois is \"0.1\", an earlier version (section 7).", SCHEMA_FAIL)
 def _() -> Doc:
-    return {**finding("FND-18"), "ois": "0.2"}
+    return {**finding("FND-18"), "ois": "0.1"}
 
 
 @fixture("invalid/schema/id-with-version.json",
@@ -577,12 +724,28 @@ def _() -> Doc:
     return ev
 
 
-@fixture("invalid/schema/agent-without-model.json", "An agent without model (section 4.4).",
-         SCHEMA_FAIL)
+@fixture("invalid/schema/agent-with-model.json",
+         "An agent that carries its model as a member. A model is an actor of its own, named on "
+         "the artifacts and decisions it took part in (section 4.4).", SCHEMA_FAIL)
 def _() -> Doc:
     agent = copy.deepcopy(get(base_bundle(), DEV_AGENT))
-    del agent["model"]
+    agent["model"] = {"provider": "ExampleAI", "name": "model-a", "version": "2026-09"}
     return agent
+
+
+@fixture("invalid/schema/actor-with-autonomy-level.json",
+         "An agent with autonomyLevel, which the core no longer defines: the level is an "
+         "extension of the profile autonomy/v0.1.", SCHEMA_FAIL)
+def _() -> Doc:
+    return {**copy.deepcopy(get(base_bundle(), DEV_AGENT)), "autonomyLevel": 2}
+
+
+@fixture("invalid/schema/model-without-operator.json",
+         "A model without operator, its provider (section 4.4).", SCHEMA_FAIL)
+def _() -> Doc:
+    model = copy.deepcopy(get(base_bundle(), MODEL_A))
+    del model["operator"]
+    return model
 
 
 @fixture("invalid/schema/approved-intent-without-digest.json",
@@ -667,6 +830,39 @@ def _() -> Doc:
                   decidedBy=PO, decidedAt="2026-10-22T09:00:00Z")
 
 
+@fixture("invalid/schema/delegation-without-grants.json",
+         "A decision with gate delegation that does not say what it delegates (section 4.6).",
+         SCHEMA_FAIL)
+def _() -> Doc:
+    delegation = copy.deepcopy(get(delegated_merge(), DELEGATION))
+    del delegation["grants"]
+    return delegation
+
+
+@fixture("invalid/schema/grants-on-another-gate.json",
+         "A merge decision with grants, which only a delegation carries (section 4.6).",
+         SCHEMA_FAIL)
+def _() -> Doc:
+    merge = copy.deepcopy(get(delegated_merge(), MERGE))
+    merge["grants"] = {"gates": ["merge"]}
+    return merge
+
+
+def with_target(**conditions: str) -> Doc:
+    result = intent(1)
+    result["criteria"][2]["target"] |= conditions
+    return seal(result)
+
+
+fixture("invalid/schema/target-with-unknown-statistic.json",
+        "A target whose statistic is none of mean, min, max, sum, count, rate or a percentile "
+        "(section 4.2).", SCHEMA_FAIL)(lambda: with_target(statistic="median"))
+
+fixture("invalid/schema/target-with-malformed-window.json",
+        "A target whose window is given in months, whose length varies (section 4.2).",
+        SCHEMA_FAIL)(lambda: with_target(window="P1M"))
+
+
 # R1 ---------------------------------------------------------------------------------------
 
 
@@ -700,7 +896,7 @@ def _() -> Doc:
          ("R1", "info"), R12_UNSIGNED)
 def _() -> Doc:
     doc = base_bundle()
-    get(doc, APPROVAL)["decidedBy"] = REQ_AGENT
+    get(doc, APPROVAL).update(decidedBy=REQ_AGENT, models=[MODEL_A])
     return doc
 
 
@@ -831,7 +1027,7 @@ def _() -> Doc:
     records(doc).append(record(
         "decision", ref("decisions", "DEC-80"), "2026-10-19T12:00:00Z", gate="merge",
         subject=CODE, outcome="waived", decidedBy=DEV_AGENT, decidedAt="2026-10-19T12:00:00Z",
-        rationale="Hotfix for the premium calculation; review follows",
+        models=[MODEL_A], rationale="Hotfix for the premium calculation; review follows",
     ))
     return doc
 
@@ -1009,7 +1205,7 @@ def _() -> Doc:
     doc = passport()
     draft = record("intent", ref("intents", "INT-143"), "2026-10-19T09:00:00Z", version=1,
                    title="Customers download their policy as PDF", status="draft",
-                   producedBy=REQ_AGENT,
+                   producedBy=REQ_AGENT, models=[MODEL_A],
                    criteria=[{"key": "AC-1", "notation": "text", "kind": "functional",
                               "statement": "The policy PDF contains the current address"}])
     records(doc).append(draft)
@@ -1060,6 +1256,18 @@ def _() -> Doc:
     return doc
 
 
+@fixture("invalid/R16/subject-not-covered.json",
+         "The statement lists two subjects. The release decision approves a build that matches "
+         "the first; the second matches a build that is not among its inputs, so nothing in the "
+         "passport approved it.",
+         violation("R16"), R12_UNSIGNED)
+def _() -> Doc:
+    doc = passport()
+    records(doc).insert(records(doc).index(get(doc, RELEASE)), part_build(WEB_BUILD, "portal-web"))
+    doc["subject"].append({"name": "portal-web", "digest": content_digest(WEB_BUILD)})
+    return doc
+
+
 # R17 ---------------------------------------------------------------------------------------
 
 
@@ -1093,6 +1301,135 @@ def _() -> Doc:
     result = seal(intent(1))
     result["digest"] = content_digest("an earlier draft")
     return result
+
+
+@fixture("invalid/R17/criterion-digest-of-written-statement.json",
+         "A statement that ends with a line break, with a criterion digest computed over the "
+         "statement as written and not over its normal form (section 6.4).",
+         violation("R17"))
+def _() -> Doc:
+    result = intent(1, ac1=AC1 + "\n")
+    seal_criteria(result)
+    result["criteria"][0]["digest"] = criterion_digest(result["criteria"][0], normalize=False)
+    seal_intent(result)
+    return result
+
+
+# R18 ---------------------------------------------------------------------------------------
+
+
+def delegation_case(path: str, description: str,
+                    change: Callable[[Doc, Doc, Doc], None], *expect: Expect) -> None:
+    """A fixture from the delegated merge, changed through (document, delegation, merge)."""
+    def build() -> Doc:
+        doc = delegated_merge()
+        change(doc, get(doc, DELEGATION), get(doc, MERGE))
+        return doc
+
+    fixture(f"invalid/R18/{path}.json", description,
+            *(expect or (violation("R18"),)), R12_UNSIGNED)(build)
+
+
+delegation_case(
+    "authority-is-not-a-delegation",
+    "The merge decision names the intent approval as its authority.",
+    lambda doc, delegation, merge: merge.update(authority=APPROVAL))
+
+delegation_case(
+    "delegation-to-another-actor",
+    "The delegation names the QE agent, but the merge agent decided.",
+    lambda doc, delegation, merge: delegation.update(subject=QE_AGENT))
+
+delegation_case(
+    "gate-not-granted",
+    "The delegation grants the release gate, not the merge gate.",
+    lambda doc, delegation, merge: delegation["grants"].update(gates=["release"]))
+
+delegation_case(
+    "subject-not-granted",
+    "The delegation holds for the contract only; the merge decision is on the code.",
+    lambda doc, delegation, merge: delegation["grants"].update(subjects=[CONTRACT]))
+
+delegation_case(
+    "model-not-granted",
+    "The delegation holds for model-a; the agent decided on model-b.",
+    lambda doc, delegation, merge: merge.update(models=[MODEL_B]))
+
+delegation_case(
+    "delegation-after-the-decision",
+    "The delegation was decided after the merge it is meant to cover.",
+    lambda doc, delegation, merge: delegation.update(
+        createdAt="2026-10-19T10:00:00Z", decidedAt="2026-10-19T10:00:00Z"))
+
+delegation_case(
+    "delegation-expired",
+    "The delegation was valid until 09:30; the merge was decided at 09:42.",
+    lambda doc, delegation, merge: delegation["grants"].update(validUntil="2026-10-19T09:30:00Z"))
+
+delegation_case(
+    "delegation-rejected",
+    "The delegation the merge decision names has outcome rejected.",
+    lambda doc, delegation, merge: delegation.update(outcome="rejected"))
+
+
+def chained(doc: Doc, delegation: Doc, merge: Doc) -> None:
+    records(doc).insert(records(doc).index(delegation), human("qe-2c9d", "QE lead 2c9d"))
+    records(doc).insert(records(doc).index(delegation), record(
+        "decision", ref("decisions", "DEC-879"), "2026-10-19T08:00:00Z", gate="delegation",
+        subject=PO, outcome="approved", decidedBy=QE_LEAD, decidedAt="2026-10-19T08:00:00Z",
+        grants={"gates": ["delegation"]}))
+    delegation["authority"] = ref("decisions", "DEC-879")
+
+
+delegation_case(
+    "delegation-with-authority",
+    "The delegation itself rests on a delegation. A delegate cannot pass its authority on.",
+    chained)
+
+delegation_case(
+    "self-delegation",
+    "The product owner delegates the merge gate to themselves.",
+    lambda doc, delegation, merge: (delegation.update(subject=PO),
+                                    merge.update(decidedBy=PO), merge.pop("models")))
+
+delegation_case(
+    "delegation-by-agent",
+    "An agent delegates the merge gate; R18 says the delegating actor SHOULD be human.",
+    lambda doc, delegation, merge: delegation.update(decidedBy=REQ_AGENT, models=[MODEL_A]),
+    ("R18", "info"))
+
+
+# R19 ---------------------------------------------------------------------------------------
+
+
+@fixture("invalid/R19/agent-artifact-without-models.json",
+         "The developer agent produced the code, but the artifact names no model.",
+         violation("R19"), R12_UNSIGNED)
+def _() -> Doc:
+    doc = base_bundle()
+    del get(doc, CODE)["models"]
+    return doc
+
+
+@fixture("invalid/R19/models-entry-is-not-a-model.json",
+         "The code artifact lists the developer agent among its models.",
+         violation("R19"), R12_UNSIGNED)
+def _() -> Doc:
+    doc = base_bundle()
+    get(doc, CODE)["models"] = [DEV_AGENT]
+    return doc
+
+
+@fixture("invalid/R19/agent-decision-without-models.json",
+         "An agent decided a merge, but the decision names no model.",
+         violation("R19"), R12_UNSIGNED)
+def _() -> Doc:
+    doc = base_bundle()
+    records(doc).append(record(
+        "decision", ref("decisions", "DEC-80"), "2026-10-19T12:00:00Z", gate="merge",
+        subject=CODE, outcome="passed", decidedBy=QE_AGENT, decidedAt="2026-10-19T12:00:00Z",
+    ))
+    return doc
 
 
 # --- signing ------------------------------------------------------------------------------
@@ -1205,7 +1542,7 @@ fixture("invalid/signature/no-signature.json",
 
 # profile: regulated industries -------------------------------------------------------------
 
-REGULATED = "https://openintentschema.io/profiles/regulated/v0.1"
+REGULATED = "https://openintentschema.io/profiles/regulated/v0.2"
 P = "regulated/P"
 
 
@@ -1234,7 +1571,7 @@ def _() -> Doc:
          violation(f"{P}2"))
 def _() -> Doc:
     statement = passport()
-    get(statement, RELEASE)["decidedBy"] = DEV_AGENT
+    get(statement, RELEASE).update(decidedBy=DEV_AGENT, models=[MODEL_A])
     return envelope(with_key_ids(regulated(statement)), "passport-issuer", "agent-runtime")
 
 
@@ -1250,6 +1587,18 @@ def _() -> Doc:
     doc = base_bundle()
     get(doc, DATASET)["classification"] = "production"
     return regulated(doc)
+
+
+# profile: autonomy -------------------------------------------------------------------------
+
+
+@fixture("invalid/autonomy/A1/agent-without-level.json",
+         "An agent that lists the autonomy profile but carries no level.",
+         violation("autonomy/A1"))
+def _() -> Doc:
+    agent = graded_agent()
+    del agent["extensions"]
+    return agent
 
 
 # keyless fixtures --------------------------------------------------------------------------
@@ -1273,7 +1622,14 @@ def recorded() -> Doc | None:
     return loaded
 
 
-if recorded() is not None:
+def recorded_is_current() -> bool:
+    """Whether the recorded bundle signs the passport as it is now; if not, the keyless fixtures
+    are left out until it is recorded again."""
+    bundle = recorded()
+    return bundle is not None and payload(bundle) == keyless_passport()
+
+
+if recorded_is_current():
     fixture("valid/keyless-passport.json",
             "The passport, signed keylessly by a GitHub Actions workflow through the public-good "
             "Sigstore instance (a recorded Sigstore bundle). The workflow is the agent runtime's "
@@ -1305,7 +1661,7 @@ def manifest() -> str:
         for f in FIXTURES
     ]
     keys = [f"keys/{name}.pub" for name in TRUSTED_KEYS]
-    return render({"ois": "0.1", "trustedKeys": keys, "trustedRoots": list(TRUSTED_ROOTS),
+    return render({"ois": OIS, "trustedKeys": keys, "trustedRoots": list(TRUSTED_ROOTS),
                    "fixtures": entries})
 
 
@@ -1347,8 +1703,7 @@ def check(files: dict[Path, str]) -> list[str]:
     on_disk = generated_on_disk()
     for stray in sorted(on_disk - files.keys()):
         problems.append(f"{stray.relative_to(HERE)}: not generated, remove it")
-    bundle = recorded()
-    if bundle is not None and payload(bundle) != keyless_passport():
+    if recorded() is not None and not recorded_is_current():
         problems.append(f"{RECORDED.relative_to(HERE)}: signs another passport than "
                         "passport-predicate.json; record it again")
     for f in FIXTURES:

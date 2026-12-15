@@ -48,7 +48,15 @@ jobs:
         run: |
           ajv() { npx -y -p ajv-cli@5.0.0 -p ajv-formats@3.0.1 ajv validate --spec=draft2020 \
             -c ajv-formats --strict=false -r schema/ois.schema.json "$@"; }
-          ajv -s profiles/regulated/v0.1/profile.schema.json -d fixtures/valid/bundle.json
-          if ajv -s profiles/regulated/v0.1/profile.schema.json -d fixtures/valid/level-1-bundle.json; then
+          ajv -s profiles/regulated/v0.2/profile.schema.json -d fixtures/valid/bundle.json
+          if ajv -s profiles/regulated/v0.2/profile.schema.json -d fixtures/valid/level-1-bundle.json; then
             echo "expected the draft intent without risk to break rule P1"; exit 1
+          fi
+      - name: Autonomy profile accepts an agent with a level and rejects one without
+        run: |
+          ajv() { npx -y -p ajv-cli@5.0.0 -p ajv-formats@3.0.1 ajv validate --spec=draft2020 \
+            -c ajv-formats --strict=false -r schema/ois.schema.json "$@"; }
+          ajv -s profiles/autonomy/v0.1/profile.schema.json -d fixtures/valid/autonomy-actor.json
+          if ajv -s profiles/autonomy/v0.1/profile.schema.json -d fixtures/invalid/autonomy/A1/agent-without-level.json; then
+            echo "expected the agent without a level to break rule A1"; exit 1
           fi

@@ -1,9 +1,15 @@
 [
   {
+    "version": "0.2",
+    "label": "v0.2 · working draft 6",
+    "source": "specification/ois-spec-v0.2-draft6.md",
+    "current": true
+  },
+  {
     "version": "0.1",
     "label": "v0.1 · working draft 5",
-    "source": "specification/ois-spec-v0.1-draft5.md",
-    "current": true
+    "source": "specification/archive/ois-spec-v0.1-draft5.md",
+    "current": false
   },
   {
     "version": "0.1-draft4",

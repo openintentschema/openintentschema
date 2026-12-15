@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openintentschema.io/profiles/autonomy/v0.1/profile.schema.json",
+  "title": "OIS profile: autonomy levels v0.1",
+  "description": "Rule A1: an agent that lists the profile carries its autonomy level in the extension io.openintentschema.autonomy.",
+  "allOf": [
+    { "$ref": "https://openintentschema.io/schema/v0.2/ois.schema.json" },
+    { "$ref": "#/$defs/record" },
+    {
+      "if": { "properties": { "type": { "const": "bundle" } }, "required": ["type"] },
+      "then": { "properties": { "records": { "items": { "$ref": "#/$defs/record" } } } }
+    }
+  ],
+  "$defs": {
+    "record": {
+      "if": {
+        "properties": {
+          "type": { "const": "actor" },
+          "kind": { "const": "agent" },
+          "profiles": { "contains": { "const": "https://openintentschema.io/profiles/autonomy/v0.1" } }
+        },
+        "required": ["type", "kind", "profiles"]
+      },
+      "then": {
+        "required": ["extensions"],
+        "properties": {
+          "extensions": {
+            "required": ["io.openintentschema.autonomy"],
+            "properties": { "io.openintentschema.autonomy": { "$ref": "#/$defs/autonomy" } }
+          }
+        }
+      }
+    },
+    "autonomy": {
+      "type": "object",
+      "required": ["level"],
+      "properties": { "level": { "type": "integer", "minimum": 0, "maximum": 3 } }
+    },
+    "passportPredicate": {
+      "description": "For a passport, validate its predicate against this definition.",
+      "allOf": [
+        { "$ref": "https://openintentschema.io/schema/v0.2/ois.schema.json#/$defs/passportPredicate" },
+        { "properties": { "records": { "items": { "$ref": "#/$defs/record" } } } }
+      ]
+    }
+  }
+}
