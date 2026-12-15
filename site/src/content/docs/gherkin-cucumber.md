@@ -64,7 +64,6 @@ output that Cucumber recommends, Cucumber JSON and the JSON of behave:
 | --- | --- | --- |
 | cucumber-js | `--format message:cucumber.ndjson` | Cucumber Messages |
 | cucumber-jvm | `cucumber.plugin=message:cucumber.ndjson`, or `json:cucumber.json` | Cucumber Messages or Cucumber JSON |
-| Reqnroll (.NET) | the Cucumber Messages formatter | Cucumber Messages |
 | Godog | `Format: "cucumber:cucumber.json"` in `godog.Options` | Cucumber JSON |
 | pytest-bdd | `--cucumberjson=cucumber.json` | Cucumber JSON |
 | behave | `--format json --outfile behave.json` | behave JSON |
