@@ -14,9 +14,9 @@ Quellcode liegt in [openintentschema/tools](https://github.com/openintentschema/
 | --- | --- | --- | --- |
 | Anforderung | Intent mit Akzeptanzkriterien, seine Freigabe | `ois intent`, `ois intent from-gherkin` | [Intents schreiben und freigeben](/de/approve-intents/), [Gherkin](/de/gherkin-cucumber/) |
 | Design | Design-Freigabe | `ois record decision --gate design-approval` | [Artefakte, Entscheidungen und Findings erfassen](/de/record/) |
-| Implementierung | Code-Artefakt, der Kontext, den ein Agent bekommen hat | `ois record artifact` | [Artefakte, Entscheidungen und Findings festhalten](/de/record/) |
+| Implementierung | Code-Artefakt, der Kontext, den ein Agent bekommen hat, und die Modelle, auf denen er lief | `ois record artifact` | [Artefakte, Entscheidungen und Findings festhalten](/de/record/) |
 | Test | Evidence pro Kriterium, Messwerte für nicht funktionale | `ois junit --intent`, `ois cucumber`, `ois measure`, `ois record evidence` | [Tests verknüpfen](/de/link-tests/), [Messen](/de/measure/), [Cucumber](/de/gherkin-cucumber/), [Erste Schritte](/de/getting-started/) |
-| Merge | Merge-Entscheidung | `ois record decision --gate merge` | [Artefakte, Entscheidungen und Findings festhalten](/de/record/) |
+| Merge | Merge-Entscheidung, von einer Person, einem Werkzeug oder einem Agenten mit Delegation | `ois record decision --gate merge`, `--gate delegation` | [Artefakte, Entscheidungen und Findings festhalten](/de/record/) |
 | Release | Build, Release-Entscheidung, signierter Passport mit Intent-Abdeckung | `ois record`, `ois passport build --sign` | [Einen Quality Passport erstellen](/de/build-a-passport/), [Signieren](/de/sign/) |
 | Betrieb | Findings, ihre Klassifizierung und Auflösung | `ois record finding`, `ois record supersede` | [Artefakte, Entscheidungen und Findings festhalten](/de/record/) |
 | Prüfung durch andere | einen Passport prüfen und seine Abdeckung neu berechnen | `ois validate`, `ois coverage` | [Einen Quality Passport erstellen](/de/build-a-passport/#prüfen) |
@@ -37,6 +37,10 @@ pip install ois-tools                            # or install; Python 3.13 or la
 ois --help                                       # the commands
 ```
 
+Die Werkzeuge folgen Version 0.2 der Spezifikation und lehnen Records einer anderen Version ab.
+Records und Passports der Version 0.1 prüfst du mit den Releases vor 0.17:
+`uvx --from 'ois-tools<0.17' ois validate passport.json`.
+
 Die Befehle funktionieren für Projekte in jeder Sprache: Sie lesen JSON, YAML, Testberichte und den
 Git-Checkout, nicht den Code. Ohne Python nimmst du das Container-Image, das `ois` ausführt und
 git enthält (linux/amd64 und linux/arm64):
@@ -55,7 +59,7 @@ npx ois-tools validate bundle.json               # run without installing
 npm install -g ois-tools                         # or install; Node.js 24 or later
 ```
 
-In CI installiert `uses: openintentschema/tools/.github/actions/setup@v0.16.0` `ois` auf GitHub Actions, und
+In CI installiert `uses: openintentschema/tools/.github/actions/setup@v0.17.0` `ois` auf GitHub Actions, und
 `.gitlab/ci/ois.gitlab-ci.yml` im Tools-Repository ist ein Template für GitLab CI; siehe
 [Erste Schritte](/de/getting-started/#6-in-die-pipeline-einbauen).
 
@@ -83,9 +87,9 @@ Ein Paket unter einem anderen Namen oder Scope gehört nicht zum Projekt, auch w
 
 ```bash
 uvx pypi-attestations@0.0.32 verify pypi --repository https://github.com/openintentschema/tools \
-  pypi:ois_tools-0.16.0-py3-none-any.whl
+  pypi:ois_tools-0.17.0-py3-none-any.whl
 npm audit signatures        # in a project that installed ois-tools
-gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.16.0 --owner openintentschema
+gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.17.0 --owner openintentschema
 ```
 
 Der erste Befehl prüft die Attestierung von PyPI und schlägt für ein anderswo gebautes Paket fehl;
@@ -107,18 +111,20 @@ violation, 2 heisst, dass eine Datei nicht gelesen werden konnte. Meldungen zeig
 betroffene Feld:
 
 ```
-same-producer.json: violation [R5] $.records[12].derivedFrom: test and subject are both produced by https://ois.acme.example/actors/dev-agent
+same-producer.json: violation [R5] $.records[14].derivedFrom: test and subject are both produced by https://ois.acme.example/actors/dev-agent
 ```
 
 | Level | Bedeutung | Regeln |
 | --- | --- | --- |
-| violation | Ein MUST ist verletzt; die Eingabe ist nicht konform. | das Schema, die Signatur, R1–R5, R10, R11, R14–R17 |
+| violation | Ein MUST ist verletzt; die Eingabe ist nicht konform. | das Schema, die Signatur, R1–R5, R10, R11, R14–R19 |
 | warning | Eine Regel verlangt eine Meldung; die Eingabe ist trotzdem konform. | die Signatur (Schlüssel oder Vertrauenswurzel nicht vertrauenswürdig), R8, R12, R13 |
-| info | Ein SHOULD wird nicht befolgt. | R1, R9, R15 |
+| info | Ein SHOULD wird nicht befolgt. | R1, R9, R15, R18 |
 
-Profile fügen Regeln für eine Branche hinzu: `ois validate` prüft [regulated/v0.1](/de/profiles/regulated/v0.1/)
-(Regeln `regulated/P1` bis `regulated/P4`), wenn ein Record es aufführt, oder mit
-`--profile regulated/v0.1`.
+Profile fügen Regeln hinzu: `ois validate` prüft [regulated/v0.2](/de/profiles/regulated/v0.2/)
+(Regeln `regulated/P1` bis `regulated/P4`) und [autonomy/v0.1](/de/profiles/autonomy/v0.1/) (Regel
+`autonomy/A1`), wenn ein Record sie aufführt, oder mit `--profile regulated/v0.2`. Mit
+`--profile autonomy/v0.1` verlangt wird die Autonomiestufe von jedem Agenten, nicht nur von denen,
+die das Profil aufführen.
 
 Ein signiertes Dokument wird mit den öffentlichen Schlüsseln verifiziert, die als `--trusted-key` übergeben
 werden, ein Sigstore-Bundle gegen die Vertrauenswurzeln, die als `--trusted-root` übergeben
@@ -132,8 +138,9 @@ Eine zweite Implementierung des Validators und von `ois coverage`, für Node.js 
 auf npm als
 [`ois-tools`](https://www.npmjs.com/package/ois-tools) veröffentlicht; der Quellcode liegt in
 [openintentschema/tools-js](https://github.com/openintentschema/tools-js). Sie prüft dasselbe:
-Appendix B, R1 bis R5 und R8 bis R17, das Profil `regulated/v0.1`, DSSE- und keyless
-Sigstore-Signaturen, mit denselben Optionen, Meldungen und Exit-Codes. Sie liest JSON;
+Appendix B, R1 bis R5 und R8 bis R19, die Profile `regulated/v0.2` und `autonomy/v0.1`, DSSE- und
+keyless Sigstore-Signaturen, mit denselben Optionen, Meldungen und Exit-Codes; Version 0.2 der
+Spezifikation ab Release 0.5.0. Sie liest JSON;
 YAML-Entwürfe von Intents liest nur das Python-Paket:
 
 ```bash

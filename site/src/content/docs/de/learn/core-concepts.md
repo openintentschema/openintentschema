@@ -14,7 +14,7 @@ Kriterium und dem Bundle als Transportcontainer. Alle Records sind JSON und teil
 | --- | --- | --- |
 | **Intent** | Was eine Änderung erreichen muss, mit **Akzeptanzkriterien**. Versioniert; nach der Freigabe unveränderlich. | "Kunden ändern ihre Adresse im Portal", Kriterium AC-2 in EARS |
 | **Artefakt** | Etwas Erzeugtes: Code, ein Test, ein Contract, ein Datensatz, ein Dokument oder ein Build. Referenziert über Ort und Digest, nie gespeichert. | Die Testdatei `tests/address.spec.ts` in einem Commit |
-| **Actor** | Ein Mensch, ein KI-Agent oder ein Werkzeug. Agenten nennen ihr Modell. | Ein QE-Agent auf Modell B, Version 2.1 |
+| **Actor** | Ein Mensch, ein KI-Agent, ein Werkzeug oder ein Modell. Was ein Agent produziert oder entscheidet, nennt die Modelle, auf denen er lief. | Ein QE-Agent, Version 2.1, und Modell B, auf dem er lief |
 | **Evidence** | Dass ein Testlauf ein Ergebnis für ein Kriterium erbracht hat, und ob der Test aus dem Intent, aus der Implementierung oder aus keinem von beiden abgeleitet wurde. | AC-2 bestanden, abgeleitet aus dem Intent |
 | **Entscheidung** | Das Ergebnis eines Gates, gebunden an den Inhalt, auf dessen Grundlage es zustande kam. | Der Product Owner gibt eine Intent-Version frei, gebunden an ihren Digest |
 | **Finding** | Ein Defekt oder Vorfall; nur durch eine unabhängige Entscheidung aufgelöst. | Ein Postleitzahl-Fall, den niemand gefordert hat, bricht die Prämienberechnung |
@@ -35,6 +35,8 @@ die sonst auf Vertrauen beruhen würden, zum Beispiel:
   geschrieben, der den Code geschrieben hat.
 - **R1, Freigabe:** Ein freigegebenes Intent ist über einen Digest an seine Freigabe gebunden,
   sodass eine Änderung nach der Freigabe erkennbar ist.
+- **R18, Delegation:** Ein Agent, der ein Gate selbst entscheidet, nennt die Delegation, die ihm
+  eine Person gegeben hat, und bleibt innerhalb dessen, was sie gewährt.
 
 Alle Regeln stehen in [Abschnitt 5](/de/specification/relationships-and-integrity-rules/).
 

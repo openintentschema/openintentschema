@@ -52,14 +52,50 @@ ois passport build .ois/ --release-name billing --release-version 2026.10.4 \
   bereits erfasst hat, zum Beispiel mit `ois record decision --gate release`: `ois passport build`
   lehnt eine zweite Freigabe für denselben Build ab.
 - **Subjekt:** Das Subjekt des Statements ist das Build-Artefakt mit seinem Digest. Damit vergleicht
-  ein Konsument das Artefakt, das er erhalten hat.
+  ein Konsument das Artefakt, das er erhalten hat. Ein Release aus mehreren Teilen führt jeden
+  davon auf ([unten](#ein-release-aus-mehreren-teilen)).
 - **Abdeckung:** Der Passport meldet in `assessments` die Intent-Abdeckung nach der
-  [Referenzmethode](/de/methods/basic-intent-coverage/v0.1/). Lass sie mit `--no-coverage` weg, wenn
+  [Referenzmethode](/de/methods/basic-intent-coverage/v0.2/). Lass sie mit `--no-coverage` weg, wenn
   du deine eigene Methode meldest.
 
 `ois passport` validiert den Passport, bevor es ihn schreibt. Würde er eine Regel verletzen, nennt es
 die Regel und schreibt nichts. Warnungen, etwa zu selbst deklarierten Kontexten (R12) oder offenen
 Findings mit hohem Schweregrad (R13), werden angezeigt, und der Passport wird geschrieben.
+
+### Ein Release aus mehreren Teilen
+
+Ein Release liefert oft mehr als eine Sache aus, zum Beispiel zwei Container-Images. Halte jeden
+Teil fest, und das Release als Build, der sie als `--input` aufführt:
+
+```bash
+API=$(ois record artifact --digest sha256:4f3c2b1a… --location pkg:oci/billing-api \
+  --kind build --produced-by "$CI")
+WEB=$(ois record artifact --digest sha256:9a8b7c6d… --location pkg:oci/billing-web \
+  --kind build --produced-by "$CI")
+RELEASE=$(ois record artifact dist/release.json --kind build \
+  --location pkg:generic/billing@2026.10.4 --produced-by "$CI" --input "$API" --input "$WEB")
+
+ois passport build .ois/ --release-name billing --release-version 2026.10.4 \
+  --build "$RELEASE" --issuer "$ISSUER" --approve-release-by "$RM" \
+  --subject "billing-api=$API" --subject "billing-web=$WEB" --output passport.json
+```
+
+Das Statement nennt dann beide Teile, jeden mit dem Digest, den ein Konsument vergleichen kann:
+
+```json
+"subject": [
+  { "name": "billing-api", "digest": { "sha256": "4f3c2b1a…" } },
+  { "name": "billing-web", "digest": { "sha256": "9a8b7c6d…" } }
+]
+```
+
+Eine Release-Entscheidung deckt jedes Subjekt ab: Jedes ist der freigegebene Build oder einer
+seiner Inputs (Regel R16). Ohne `NAME=` heisst ein Subjekt wie die Location seines Artefakts.
+Alles andere wird abgelehnt:
+
+```
+ois passport: the subject https://ois.acme.example/artifacts/billing-2026-10-4-py3-none-any-whl-1f148121b804 is neither the build https://ois.acme.example/artifacts/release-json-81ffa6561230 nor one of its inputs, so the release decision does not cover it (R16)
+```
 
 ## Prüfen
 
@@ -82,7 +118,9 @@ intentCoverageWeighted 0.5
 intentCoverageDiverse 0.5
 ```
 
-`ois coverage` zeigt pro Kriterium, welche Evidence zählt und warum der Rest nicht zählt. Es endet mit
+`ois coverage` zeigt pro Kriterium, welche Evidence zählt und warum der Rest nicht zählt. Evidence
+für ein Kriterium mit Ziel zählt nur, wenn sie das Ziel unter dessen Bedingungen erfüllt
+([Nicht funktionale Kriterien messen](/de/measure/#4-die-bedingungen-eines-ziels-angeben)). Es endet mit
 Exit-Code 1, wenn ein deklarierter Wert vom berechneten abweicht. Bevor der Passport existiert, zeigt
 `ois coverage .ois/ --build "$BUILD"`, was noch fehlt.
 
@@ -95,6 +133,8 @@ einen Kommentar im Pull Request. Auf GitHub:
 
 `intentCoverageAttested` zählt nur Evidence, deren Testkontext von einem anderen Actor erfasst wurde,
 der den Passport signiert hat (Regel R12). In einem unsignierten Passport ist der Wert 0.
+`intentCoverageDiverse` zählt nur Evidence, deren Test und Subjekt mit verschiedenen Modellen
+entstanden sind, oder bei der eines der beiden kein Modell nennt und von einer Person stammt.
 
 ### Unter einem Mindestwert abbrechen
 

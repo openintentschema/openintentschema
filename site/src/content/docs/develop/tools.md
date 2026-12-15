@@ -14,9 +14,9 @@ They are one command, `ois`, open source under Apache-2.0, published on PyPI as
 | --- | --- | --- | --- |
 | Requirement | intent with acceptance criteria, its approval | `ois intent`, `ois intent from-gherkin` | [Write and approve intents](/approve-intents/), [Gherkin](/gherkin-cucumber/) |
 | Design | design approval | `ois record decision --gate design-approval` | [Record artifacts, decisions and findings](/record/) |
-| Implementation | code artifact, the context an agent was given | `ois record artifact` | [Record artifacts, decisions and findings](/record/) |
+| Implementation | code artifact, the context an agent was given and the models it ran on | `ois record artifact` | [Record artifacts, decisions and findings](/record/) |
 | Test | evidence per criterion, measures for non-functional ones | `ois junit --intent`, `ois cucumber`, `ois measure`, `ois record evidence` | [Link tests](/link-tests/), [Measure](/measure/), [Cucumber](/gherkin-cucumber/), [Getting started](/getting-started/) |
-| Merge | merge decision | `ois record decision --gate merge` | [Record artifacts, decisions and findings](/record/) |
+| Merge | merge decision, by a person, a tool or an agent with a delegation | `ois record decision --gate merge`, `--gate delegation` | [Record artifacts, decisions and findings](/record/) |
 | Release | build, release decision, signed passport with intent coverage | `ois record`, `ois passport build --sign` | [Build a Quality Passport](/build-a-passport/), [Sign](/sign/) |
 | Operation | findings, their classification and resolution | `ois record finding`, `ois record supersede` | [Record artifacts, decisions and findings](/record/) |
 | Review by others | check a passport and recompute its coverage | `ois validate`, `ois coverage` | [Build a Quality Passport](/build-a-passport/#check-it) |
@@ -37,6 +37,10 @@ pip install ois-tools                            # or install; Python 3.13 or la
 ois --help                                       # the commands
 ```
 
+The tools follow version 0.2 of the specification and reject records of another version. Records
+and passports of version 0.1 are checked with the releases before 0.17:
+`uvx --from 'ois-tools<0.17' ois validate passport.json`.
+
 The commands work for projects in any language: they read JSON, YAML, test reports and the Git
 checkout, not the code. Without Python, use the container image, which runs `ois` and holds git
 (linux/amd64 and linux/arm64):
@@ -55,7 +59,7 @@ npx ois-tools validate bundle.json               # run without installing
 npm install -g ois-tools                         # or install; Node.js 24 or later
 ```
 
-In CI, `uses: openintentschema/tools/.github/actions/setup@v0.16.0` installs `ois` on GitHub Actions, and
+In CI, `uses: openintentschema/tools/.github/actions/setup@v0.17.0` installs `ois` on GitHub Actions, and
 `.gitlab/ci/ois.gitlab-ci.yml` in the tools repository is a template for GitLab CI; see
 [Getting started](/getting-started/#6-add-it-to-your-pipeline).
 
@@ -83,9 +87,9 @@ A package under another name or scope is not part of the project, even if it car
 
 ```bash
 uvx pypi-attestations@0.0.32 verify pypi --repository https://github.com/openintentschema/tools \
-  pypi:ois_tools-0.16.0-py3-none-any.whl
+  pypi:ois_tools-0.17.0-py3-none-any.whl
 npm audit signatures        # in a project that installed ois-tools
-gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.16.0 --owner openintentschema
+gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.17.0 --owner openintentschema
 ```
 
 The first command checks the PyPI attestation and fails for a package built elsewhere; the second
@@ -106,18 +110,20 @@ Statement v1. Exit code 0 means every file conforms, 1 means at least one violat
 file could not be read. Reports point at the field concerned:
 
 ```
-same-producer.json: violation [R5] $.records[12].derivedFrom: test and subject are both produced by https://ois.acme.example/actors/dev-agent
+same-producer.json: violation [R5] $.records[14].derivedFrom: test and subject are both produced by https://ois.acme.example/actors/dev-agent
 ```
 
 | Level | Meaning | Rules |
 | --- | --- | --- |
-| violation | A MUST is broken; the input does not conform. | the schema, the signature, R1–R5, R10, R11, R14–R17 |
+| violation | A MUST is broken; the input does not conform. | the schema, the signature, R1–R5, R10, R11, R14–R19 |
 | warning | A rule asks for a report; the input still conforms. | the signature (key or root not trusted), R8, R12, R13 |
-| info | A SHOULD is not followed. | R1, R9, R15 |
+| info | A SHOULD is not followed. | R1, R9, R15, R18 |
 
-Profiles add rules for an industry: `ois validate` checks [regulated/v0.1](/profiles/regulated/v0.1/)
-(rules `regulated/P1` to `regulated/P4`) when a record lists it, or with
-`--profile regulated/v0.1`.
+Profiles add rules: `ois validate` checks [regulated/v0.2](/profiles/regulated/v0.2/) (rules
+`regulated/P1` to `regulated/P4`) and [autonomy/v0.1](/profiles/autonomy/v0.1/) (rule
+`autonomy/A1`) when a record lists them, or with `--profile regulated/v0.2`. Asked for with
+`--profile autonomy/v0.1`, the autonomy level is required of every agent, not only of those that
+list the profile.
 
 A signed document is verified with the public keys passed as `--trusted-key`, a Sigstore bundle against the trusted
 roots passed as `--trusted-root`; a recorded context is attested when its recorder signed (R12).
@@ -130,8 +136,9 @@ A second implementation of the validator and of `ois coverage`, for Node.js 24 o
 published on npm as
 [`ois-tools`](https://www.npmjs.com/package/ois-tools); the source is in
 [openintentschema/tools-js](https://github.com/openintentschema/tools-js). It checks the same:
-Appendix B, R1 to R5 and R8 to R17, the profile `regulated/v0.1`, DSSE and keyless Sigstore
-signatures, with the same options, reports and exit codes. It reads JSON; YAML drafts of intents
+Appendix B, R1 to R5 and R8 to R19, the profiles `regulated/v0.2` and `autonomy/v0.1`, DSSE and
+keyless Sigstore signatures, with the same options, reports and exit codes; version 0.2 of the
+specification from release 0.5.0. It reads JSON; YAML drafts of intents
 are read by the Python package only:
 
 ```bash

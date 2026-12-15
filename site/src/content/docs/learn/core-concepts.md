@@ -13,7 +13,7 @@ normative definitions are in [section 4 of the specification](/specification/cor
 | --- | --- | --- |
 | **Intent** | What a change must achieve, with acceptance **criteria**. Versioned; immutable once approved. | "Customers change their address in the portal", criterion AC-2 in EARS |
 | **Artifact** | Something produced: code, a test, a contract, a dataset, a document or a build. Referenced by location and digest, never stored. | The test file `tests/address.spec.ts` at a commit |
-| **Actor** | A human, an AI agent or a tool. Agents name their model. | A QE agent on model B, version 2.1 |
+| **Actor** | A human, an AI agent, a tool or a model. What an agent produces or decides names the models it ran on. | A QE agent, version 2.1, and model B it ran on |
 | **Evidence** | That one test run produced one result for one criterion, and whether the test was derived from the intent, the implementation or neither. | AC-2 passed, derived from the intent |
 | **Decision** | The outcome of a gate, bound to the content it was made on. | The product owner approves an intent version, bound to its digest |
 | **Finding** | A defect or incident; resolved only by an independent decision. | A postcode case nobody required breaks the premium calculation |
@@ -34,6 +34,8 @@ otherwise rest on trust, for example:
   the code.
 - **R1, approval:** an approved intent is bound to its approval by a digest, so an edit after
   approval is detectable.
+- **R18, delegation:** an agent that decides a gate on its own names the delegation a person
+  gave it, and stays within what it grants.
 
 All rules are in [section 5](/specification/relationships-and-integrity-rules/).
 

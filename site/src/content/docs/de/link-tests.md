@@ -125,7 +125,10 @@ ois junit: 2 tests without a criterion key
   der mehrmals lief, behält sein schlechtestes Ergebnis. Tests ohne Schlüssel werden gezählt und
   ausgelassen.
 - **Ein Test-Artefakt** pro Testdatei, festgelegt durch ihren `sha256` und den Commit, erzeugt von
-  `--test-producer`: von dem, der die Tests geschrieben hat.
+  `--test-producer`: von dem, der die Tests geschrieben hat. Hat ein Agent sie geschrieben, gib
+  mit `--test-model` jedes Modell an, auf dem er lief
+  ([Artefakte, Entscheidungen und Findings festhalten](/de/record/#actors)); Regel R19 verlangt
+  es, und ohne wird der Lauf abgelehnt.
 - **`--subject`** nennt den Code oder Build unter Test, damit die Evidence für dessen Release
   zählt.
 - Ein Schlüssel, der kein Kriterium des Intents ist, oder ein Test, dessen Datei nicht in Git

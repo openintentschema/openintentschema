@@ -120,7 +120,7 @@ permissions:
   id-token: write        # the workflow's identity for Sigstore
   attestations: write    # store the attestation with the repository
 steps:
-  - uses: openintentschema/tools/.github/actions/setup@v0.16.0
+  - uses: openintentschema/tools/.github/actions/setup@v0.17.0
   - id: passport
     run: |
       ois passport build .ois/ --release-name billing --release-version "$VERSION" \
@@ -134,7 +134,7 @@ steps:
     with:
       subject-name: billing
       subject-digest: sha256:${{ steps.passport.outputs.digest }}
-      predicate-type: https://openintentschema.io/passport/v0.1
+      predicate-type: https://openintentschema.io/passport/v0.2
       predicate-path: predicate.json
   - run: jq -c . "${{ steps.attest.outputs.bundle-path }}" | head -n 1 | jq . > passport.sigstore.json
 ```
@@ -157,7 +157,7 @@ instance, which signs for private repositories. An organization's own instance:
 
 **Other providers** work the same way: GitLab CI, Google Cloud, Buildkite or an organization's own
 Sigstore instance are another trusted root and another issuer in the certificate. Outside GitHub,
-`cosign attest-blob --type https://openintentschema.io/passport/v0.1 --predicate predicate.json` signs.
+`cosign attest-blob --type https://openintentschema.io/passport/v0.2 --predicate predicate.json` signs.
 Keyless signing covers passports; bundles are signed with keys.
 
 ## People

@@ -26,24 +26,31 @@ Every record names who produced, recorded or decided it (specification section 4
 PO=$(ois record actor --kind human --name po-7f3a)
 QE=$(ois record actor --kind human --name qe-2c9d)
 SUPPORT=$(ois record actor --kind human --name support-4b1e)
-DEV=$(ois record actor --kind agent --name "Dev Agent" --version 2.1 \
-  --model acme-ai:coder:2026-09 --autonomy-level 1)
-TEST_AGENT=$(ois record actor --kind agent --name "Test Agent" --version 1.3 \
-  --model other-ai:tester:2026-08 --autonomy-level 1)
+CODER=$(ois record actor --kind model --name coder --version 2026-09 --operator acme-ai)
+TESTER=$(ois record actor --kind model --name tester --version 2026-08 --operator other-ai)
+DEV=$(ois record actor --kind agent --name "Dev Agent" --version 2.1 --autonomy-level 1)
+TEST_AGENT=$(ois record actor --kind agent --name "Test Agent" --version 1.3 --autonomy-level 1)
 CI=$(ois record actor --kind tool --name "CI build" --version 7)
 ```
 
 Each command prints the reference, for example `https://ois.acme.example/actors/ci-build@7`, so the
-next command can use it. Agents and tools carry a version, and agents their model. When an agent's
-model, instructions or tools change, record a new `--version`. For people, use a pseudonym as the
-name. An identity subject must not be an e-mail address (section 12). An actor that signs gets
+next command can use it.
+
+- **Agents, tools and models** carry a version. When an agent's instructions, tools or settings
+  change, record a new `--version`.
+- **A model** is an actor of its own, with the organization that operates it as `--operator`.
+  What an agent produces or decides names the models it ran on, so a change of model needs no
+  new version of the agent.
+- **`--autonomy-level`** (0 to 3) says how independently an agent acts, as the profile
+  [`autonomy/v0.1`](/profiles/autonomy/v0.1/) defines it; the agent then lists that profile.
+- **People:** use a pseudonym as the name. An identity subject must not be an e-mail address (section 12). An actor that signs gets
 its key with `--public-key`, see [Sign bundles and passports](/sign/).
 
 ## Artifacts
 
 ```bash
-CODE=$(ois record artifact src/invoice.py --kind code --produced-by "$DEV")
-COMMIT=$(ois record artifact --commit . --kind code --produced-by "$DEV")
+CODE=$(ois record artifact src/invoice.py --kind code --produced-by "$DEV" --model "$CODER")
+COMMIT=$(ois record artifact --commit . --kind code --produced-by "$DEV" --model "$CODER")
 BUILD=$(ois record artifact dist/billing-2026.10.4-py3-none-any.whl --kind build \
   --location pkg:pypi/billing@2026.10.4 --produced-by "$CI" --input "$CODE")
 IMAGE=$(ois record artifact --digest sha256:4f3c2b1a… --location pkg:oci/billing \
@@ -56,12 +63,18 @@ IMAGE=$(ois record artifact --digest sha256:4f3c2b1a… --location pkg:oci/billi
 - **A commit** (`--commit`) or a known digest (`--digest`, for example an image in a registry)
   needs no file. A commit is named after its origin repository, so the id is the same in every
   clone and in the container image.
+- **An artifact an agent produced** names each model the agent ran on with `--model` (rule R19).
+  Without it, nothing is written:
+
+  ```
+  ois record: R19: producedBy is an agent, so the artifact names the models it ran on; pass --model
+  ```
 
 A test that was derived from an intent lists what its producer was given in `--context`:
 
 ```bash
 TEST=$(ois record artifact tests/test_invoice.py --kind test --produced-by "$TEST_AGENT" \
-  --context https://ois.acme.example/intents/INT-7@1#AC-1)
+  --model "$TESTER" --context https://ois.acme.example/intents/INT-7@1#AC-1)
 ```
 
 The context must be complete (rule R6). Name the runtime that observed it with
@@ -78,7 +91,8 @@ EVIDENCE=$(ois record evidence --criterion https://ois.acme.example/intents/INT-
 ```
 
 `--measure NAME=VALUE` adds a measure, for a criterion with a target ([Measure non-functional
-criteria](/measure/)). `--derived-from` is a claim. The validator checks it against the test's context and producers (R4,
+criteria](/measure/)); `--measure responseTime:p95:PT15M=420ms` also states its statistic and
+window, and `--environment` where the test ran. `--derived-from` is a claim. The validator checks it against the test's context and producers (R4,
 R5). For a test run, [`ois junit --intent`](/link-tests/) writes the evidence in one step.
 
 ## Decisions
@@ -91,12 +105,38 @@ ois record decision --gate evidence-revocation --subject "$EVIDENCE" --by "$QE" 
 ```
 
 - The decision binds the **digest of its subject**, taken from the subject's record in `.ois/` or
-  in `--records`. A release decision cannot be written without it (section 4.6); R16 then compares the build's
-  digest with the passport's subject.
+  in `--records`. A release decision cannot be written without it (section 4.6); R16 then compares
+  the digests of the build and of its inputs with the passport's subjects.
 - For the **well-known gates** of specification section 4.6, the subject and the outcome are
   checked. A merge decision takes code, and a release takes a build. An evidence revocation is always
   `rejected` and states its rationale (R11).
 - Intent approvals are written by `ois intent approve`, which also seals the intent.
+- **A decision an agent makes** names its models with `--model`, as an artifact does (R19).
+
+### Let an agent decide
+
+An agent decides a gate on its own only with authority a person gave it. That authority is a
+decision too, of the gate `delegation`, whose subject is the agent:
+
+```bash
+MAY=$(ois record decision --gate delegation --subject "$DEV" --outcome approved --by "$PO" \
+  --grant-gate merge --grant-model "$CODER" --valid-until 2027-06-30T00:00:00Z)
+ois record decision --gate merge --subject "$COMMIT" --outcome passed --by "$DEV" \
+  --model "$CODER" --authority "$MAY"
+```
+
+- **`--grant-gate`** names each gate the agent may decide. `--grant-subject` limits the
+  delegation to certain subjects, `--grant-model` to certain models, and `--valid-until` ends it.
+- **`--authority`** names the delegation a decision rests on. `ois record` checks the decision
+  against it (rule R18) and writes nothing outside of it:
+
+  ```
+  ois record: R18: delegation https://ois.acme.example/decisions/dev-agent-v2.1-delegation-7bcd43d09146 does not grant the gate release
+  ```
+
+- A delegation is made by another actor than the one it names, and a delegate cannot pass its
+  authority on. The profile [`regulated/v0.2`](/profiles/regulated/v0.2/) keeps intent approvals
+  and release decisions with people, with or without a delegation.
 
 ## Findings
 

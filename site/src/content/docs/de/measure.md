@@ -56,16 +56,67 @@ wiederholen:
 | JMeter | `elapsed`, `Latency`, `Connect`, `IdleTime`, `bytes`, `sentBytes`; `samples` und `errors`; `{label:Checkout}` für einen Sampler | `avg`, `min`, `med`, `max`, `p(N)`; `count` und `rate` für `samples` (pro Sekunde) und `errors` (Anteil fehlgeschlagener Samples) |
 
 - **Evidence** pro Kriterium, mit dem Wert als Messwert, benannt nach `metric` des Ziels, in `ms`
-  für Zeiten. Ihr Ergebnis ist `pass`, wenn der Wert das Ziel erfüllt, sonst `fail`. Eine Einheit
+  für Zeiten, und mit der Statistik, die er ist: `p95` für `p(95)`, `mean` für `avg`, `p50` für
+  `med`. Ihr Ergebnis ist `pass`, wenn der Wert das Ziel erfüllt, sonst `fail`. Eine Einheit
   in den Ergebnissen, die von der des Ziels abweicht, wird abgelehnt; ein Wert ohne Einheit, etwa
   eine Anzahl, wird so verglichen, wie er ist, mit einem Hinweis. Ordne deshalb jedem Kriterium eine Metrik der
   passenden Art zu.
 - **Ein Test-Artefakt** für das Skript oder den Testplan aus `--test`, festgelegt durch seinen
   `sha256` und den Commit. Wie bei [`ois junit --intent`](/de/link-tests/#4-aus-dem-intent-abgeleitet)
   erklärt `--written-from-intent`, dass es aus den gemessenen Kriterien geschrieben wurde, und ein
-  bereits festgehaltenes Test-Artefakt für dieselbe Datei wird wiederverwendet.
+  bereits festgehaltenes Test-Artefakt für dieselbe Datei wird wiederverwendet. Hat ein Agent
+  das Skript geschrieben, gib mit `--test-model` jedes Modell an, auf dem er lief (Regel R19).
 - **Der Zeitpunkt** der Evidence ist das Ende des letzten JMeter-Samples, oder bei k6, das keinen
   Zeitpunkt festhält, der Moment, in dem die Datei der Zusammenfassung geschrieben wurde.
 
 Perzentile von JMeter-Ergebnissen werden zwischen den nächsten Rängen interpoliert, so wie k6 sie
 berechnet. URLs, Antwortmeldungen und Thread-Namen werden nicht übernommen.
+
+## 4. Die Bedingungen eines Ziels angeben
+
+Eine Antwortzeit, die zehn Sekunden lang auf einem Laptop gemessen wurde, sagt wenig über die
+Produktion. Ein Ziel kann die Bedingungen nennen, unter denen sein Wert zählt (Spezifikation
+Abschnitt 4.2): die `statistic`, das `window`, über das gemessen wird, und das `environment`:
+
+```yaml
+    target: {metric: responseTime, statistic: p95, operator: lte, value: 500, unit: ms,
+             window: PT10M, environment: production}
+```
+
+Evidence deckt das Kriterium dann nur mit einem Messwert derselben Statistik ab, über ein
+mindestens gleich langes Fenster, aus derselben Umgebung. Ein Fenster ist eine Dauer nach ISO 8601
+in Wochen, oder in Tagen, Stunden, Minuten und Sekunden, etwa `PT10M` oder `P1D`.
+
+`ois measure` nimmt das Fenster aus den Ergebnissen, wo sie es nennen: vom ersten Sample bis zum
+Ende des letzten bei JMeter, die Dauer des Laufs bei einem `handleSummary` von k6. Ein
+`--summary-export` von k6 nennt keinen Zeitraum, und keine Ergebnisdatei sagt, wo der Test lief.
+Gib beides an:
+
+```bash
+ois measure summary.json --intent https://ois.acme.example/intents/INT-9@1 \
+  --criterion "AC-3=http_req_duration:p(95)" \
+  --test load/checkout.js --test-producer "$QE" \
+  --subject "$BUILD" --written-from-intent \
+  --window PT15M --environment production
+```
+
+Ohne sie wird die Evidence trotzdem festgehalten, mit dem, was ihr fehlt:
+
+```
+ois measure: AC-3: responseTime 5.98 ms, target lte 500 ms: pass
+ois measure: AC-3: the results name no period, the target asks for PT10M or longer (--window); the evidence does not cover the criterion
+ois measure: AC-3: no environment named, the target asks for production (--environment); the evidence does not cover the criterion
+```
+
+und [`ois coverage`](/de/build-a-passport/#prüfen) nennt das Ziel, das sie nicht erfüllt:
+
+```
+https://ois.acme.example/intents/INT-9@1#AC-3  not covered
+    https://ois.acme.example/evidence/AC-3-bf7870a4326b: no measure responseTime p95 lte 500 over PT10M or longer in production
+```
+
+Ein Wert einer anderen Statistik, als das Ziel verlangt, wird abgelehnt, wie eine andere Einheit:
+
+```
+ois measure: AC-3: http_req_duration:avg is mean, the target asks for p95
+```

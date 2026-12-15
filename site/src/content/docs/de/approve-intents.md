@@ -43,14 +43,17 @@ criteria:
 
 - **`id`** ist eine URI unter deinem Namespace; dieselbe ID umfasst jede Version des Intents.
 - **`risk`** (`low`, `medium`, `high` oder `critical`) sagt, wie viel auf dem Spiel steht; das
-  Profil `regulated/v0.1` verlangt es.
+  Profil [`regulated/v0.2`](/de/profiles/regulated/v0.2/) verlangt es.
 - **`key`** benennt ein Kriterium dauerhaft: Der Schlüssel bleibt über alle Versionen gleich. Ein
   optionales **`criticality`** (`low`, `medium` oder `high`) gewichtet das Kriterium in der
   gewichteten Abdeckung.
 - **`notation`** ist `gherkin`, `ears` oder `text`; **`kind`** ist `functional` oder
   `non-functional`. Ein nicht funktionales Kriterium kann ein messbares `target` tragen, zum
   Beispiel `{metric: responseTimeP95, operator: lte, value: 500, unit: ms}`;
-  [`ois measure`](/de/measure/) zeichnet einen Lasttest dagegen auf.
+  [`ois measure`](/de/measure/) zeichnet einen Lasttest dagegen auf. Ein Ziel kann auch die
+  Bedingungen nennen, unter denen es gilt: die `statistic`, das `window`, über das gemessen wird,
+  und das `environment`
+  ([Nicht funktionale Kriterien messen](/de/measure/#4-die-bedingungen-eines-ziels-angeben)).
 
 YAML wird so gelesen, dass es sich verlustfrei in JSON umwandeln lässt: Datumsangaben bleiben Text,
 und Tags, Merge-Keys und doppelte Schlüssel werden abgelehnt.
@@ -95,8 +98,9 @@ AC-2: changed, evidence is stale
 ```
 
 Evidence für Version 1 zählt für Version 2 nur dort, wo das Kriterium unverändert ist (Abschnitt
-6.3). Eine Änderung von `criticality` macht Evidence nicht veraltet. Gib Version 2 genauso frei wie
-Version 1.
+6.3). Eine Änderung von `criticality` macht Evidence nicht veraltet, und eine neue Formatierung
+einer Aussage auch nicht: Zeilenenden, Leerzeichen am Zeilenende und Leerzeilen davor und danach
+zählen nicht (Abschnitt 6.4). Gib Version 2 genauso frei wie Version 1.
 
 ## 4. Tests aus den Kriterien ableiten
 

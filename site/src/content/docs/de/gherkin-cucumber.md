@@ -55,7 +55,9 @@ ois intent approve .ois/intents/INT-7-v1.ois.yaml --by "$PO"
 
 Jedes Szenario mit Schlüssel wird zu einem Kriterium in der Notation `gherkin`. Seine Aussage
 besteht aus den Schritten des Szenarios mit dem Background davor, bei einer Outline zusätzlich aus
-ihren Examples. Der Titel ist der Name des Features. Gib es frei wie jedes andere Intent
+ihren Examples. Der Titel ist der Name des Features. `--produced-by` nennt, wer die Szenarien
+geschrieben hat; bei einem Agenten kommt `--model` mit dem Modell dazu, auf dem er lief. Gib es
+frei wie jedes andere Intent
 ([Intents schreiben und freigeben](/de/approve-intents/)).
 
 ## 3. Die Szenarien mit einem Bericht ausführen
@@ -99,7 +101,8 @@ ois cucumber: no evidence: features/rounding.feature: Exploratory, large totals 
   fehlgeschlagener Schritt ergibt `fail`, ein undefinierter oder mehrdeutiger Schritt `error`, ein
   übersprungener oder ausstehender `skipped`.
 - **Ein Test-Artefakt** pro Feature-Datei, festgelegt durch ihren `sha256` und den Commit, erzeugt
-  von `--test-producer`: wer auch immer die Szenarien geschrieben hat.
+  von `--test-producer`: wer auch immer die Szenarien geschrieben hat. Bei einem Agenten gibst du
+  mit `--test-model` jedes Modell an, auf dem er lief (Regel R19).
 - **`derivedFrom: intent`** dort, wo ein Szenario genau so formuliert ist wie sein freigegebenes
   Kriterium. Der Test *ist* dann das Kriterium; `ois cucumber` prüft das und hält es als Kontext
   des Tests fest, mit sich selbst als `contextRecordedBy`. Dieser Actor trägt keine `identity`,

@@ -53,7 +53,8 @@ ois intent approve .ois/intents/INT-7-v1.ois.yaml --by "$PO"
 
 Each keyed scenario becomes a criterion in `gherkin` notation. Its statement is the scenario's
 steps with the background before them, and for an outline its examples. The title is the
-feature's name. Approve it as any other intent ([Write and approve intents](/approve-intents/)).
+feature's name. `--produced-by` names who wrote the scenarios; for an agent, add `--model` with
+the model it ran on. Approve it as any other intent ([Write and approve intents](/approve-intents/)).
 
 ## 3. Run the scenarios with a report
 
@@ -94,7 +95,8 @@ ois cucumber: no evidence: features/rounding.feature: Exploratory, large totals 
 - **Evidence** per executed scenario, an outline once per example row. A failed step gives
   `fail`, an undefined or ambiguous step `error`, a skipped or pending one `skipped`.
 - **A test artifact** per feature file, pinned by its `sha256` and commit, produced by
-  `--test-producer`: whoever wrote the scenarios.
+  `--test-producer`: whoever wrote the scenarios. For an agent, add `--test-model` for each
+  model it ran on (rule R19).
 - **`derivedFrom: intent`** where a scenario is worded exactly as its approved criterion. The test
   then *is* the criterion; `ois cucumber` checks this and records it as the test's context, with
   itself as `contextRecordedBy`. That actor carries no `identity`, so rule R12 reports the

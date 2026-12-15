@@ -27,25 +27,33 @@ Jeder Record nennt, wer ihn produziert, erfasst oder entschieden hat (Spezifikat
 PO=$(ois record actor --kind human --name po-7f3a)
 QE=$(ois record actor --kind human --name qe-2c9d)
 SUPPORT=$(ois record actor --kind human --name support-4b1e)
-DEV=$(ois record actor --kind agent --name "Dev Agent" --version 2.1 \
-  --model acme-ai:coder:2026-09 --autonomy-level 1)
-TEST_AGENT=$(ois record actor --kind agent --name "Test Agent" --version 1.3 \
-  --model other-ai:tester:2026-08 --autonomy-level 1)
+CODER=$(ois record actor --kind model --name coder --version 2026-09 --operator acme-ai)
+TESTER=$(ois record actor --kind model --name tester --version 2026-08 --operator other-ai)
+DEV=$(ois record actor --kind agent --name "Dev Agent" --version 2.1 --autonomy-level 1)
+TEST_AGENT=$(ois record actor --kind agent --name "Test Agent" --version 1.3 --autonomy-level 1)
 CI=$(ois record actor --kind tool --name "CI build" --version 7)
 ```
 
 Jeder Befehl gibt die Referenz aus, zum Beispiel `https://ois.acme.example/actors/ci-build@7`, damit
-der nächste Befehl sie verwenden kann. Agenten und Werkzeuge tragen eine Version, Agenten zusätzlich
-ihr Modell. Ändern sich Modell, Anweisungen oder Werkzeuge eines Agenten, erfasse eine neue
-`--version`. Für Personen verwendest du ein Pseudonym als Namen. Das Subjekt einer Identität darf
+der nächste Befehl sie verwenden kann.
+
+- **Agenten, Werkzeuge und Modelle** tragen eine Version. Ändern sich Anweisungen, Werkzeuge oder
+  Einstellungen eines Agenten, erfasse eine neue `--version`.
+- **Ein Modell** ist ein eigener Actor, mit der Organisation, die es betreibt, als `--operator`.
+  Was ein Agent produziert oder entscheidet, nennt die Modelle, auf denen er lief. Ein
+  Modellwechsel braucht deshalb keine neue Version des Agenten.
+- **`--autonomy-level`** (0 bis 3) sagt, wie selbstständig ein Agent handelt, wie es das Profil
+  [`autonomy/v0.1`](/de/profiles/autonomy/v0.1/) definiert; der Agent führt dann dieses Profil
+  auf.
+- **Personen:** Verwende ein Pseudonym als Namen. Das Subjekt einer Identität darf
 keine E-Mail-Adresse sein (Abschnitt 12). Ein Actor, der signiert, erhält seinen Schlüssel mit
 `--public-key`, siehe [Bundles und Passports signieren](/de/sign/).
 
 ## Artefakte
 
 ```bash
-CODE=$(ois record artifact src/invoice.py --kind code --produced-by "$DEV")
-COMMIT=$(ois record artifact --commit . --kind code --produced-by "$DEV")
+CODE=$(ois record artifact src/invoice.py --kind code --produced-by "$DEV" --model "$CODER")
+COMMIT=$(ois record artifact --commit . --kind code --produced-by "$DEV" --model "$CODER")
 BUILD=$(ois record artifact dist/billing-2026.10.4-py3-none-any.whl --kind build \
   --location pkg:pypi/billing@2026.10.4 --produced-by "$CI" --input "$CODE")
 IMAGE=$(ois record artifact --digest sha256:4f3c2b1a… --location pkg:oci/billing \
@@ -58,12 +66,18 @@ IMAGE=$(ois record artifact --digest sha256:4f3c2b1a… --location pkg:oci/billi
 - **Ein Commit** (`--commit`) oder ein bekannter Digest (`--digest`, zum Beispiel ein Image in einer
   Registry) braucht keine Datei. Ein Commit wird nach seinem Origin-Repository benannt, daher ist die
   ID in jedem Klon und im Container-Image dieselbe.
+- **Ein Artefakt, das ein Agent produziert hat,** nennt mit `--model` jedes Modell, auf dem der
+  Agent lief (Regel R19). Ohne wird nichts geschrieben:
+
+  ```
+  ois record: R19: producedBy is an agent, so the artifact names the models it ran on; pass --model
+  ```
 
 Ein Test, der aus einem Intent abgeleitet wurde, listet in `--context` auf, was sein Produzent erhalten hat:
 
 ```bash
 TEST=$(ois record artifact tests/test_invoice.py --kind test --produced-by "$TEST_AGENT" \
-  --context https://ois.acme.example/intents/INT-7@1#AC-1)
+  --model "$TESTER" --context https://ois.acme.example/intents/INT-7@1#AC-1)
 ```
 
 Der Kontext muss vollständig sein (Regel R6). Nenne mit `--context-recorded-by` die
@@ -81,7 +95,8 @@ EVIDENCE=$(ois record evidence --criterion https://ois.acme.example/intents/INT-
 ```
 
 `--measure NAME=VALUE` fügt einen Messwert hinzu, für ein Kriterium mit Ziel ([Nicht funktionale
-Kriterien messen](/de/measure/)). `--derived-from` ist eine Behauptung. Der Validator prüft sie gegen den Kontext und die Produzenten
+Kriterien messen](/de/measure/)); `--measure responseTime:p95:PT15M=420ms` nennt zusätzlich seine
+Statistik und sein Fenster, und `--environment`, wo der Test lief. `--derived-from` ist eine Behauptung. Der Validator prüft sie gegen den Kontext und die Produzenten
 des Tests (R4, R5). Für einen Testlauf schreibt [`ois junit --intent`](/de/link-tests/) die Evidence in
 einem Schritt.
 
@@ -96,11 +111,40 @@ ois record decision --gate evidence-revocation --subject "$EVIDENCE" --by "$QE" 
 
 - Die Entscheidung bindet den **Digest ihres Subjekts**, entnommen aus dem Record des Subjekts in
   `.ois/` oder in `--records`. Ohne ihn lässt sich keine Release-Entscheidung schreiben (Abschnitt 4.6); R16
-  vergleicht dann den Digest des Builds mit dem Subjekt des Passports.
+  vergleicht dann die Digests des Builds und seiner Inputs mit den Subjekten des Passports.
 - Bei den **vordefinierten Gates** aus Spezifikation Abschnitt 4.6 werden Subjekt und Ergebnis
   geprüft. Eine Merge-Entscheidung nimmt Code, ein Release einen Build. Ein Evidence-Widerruf ist
   immer `rejected` und nennt seine Begründung (R11).
 - Intent-Freigaben schreibt `ois intent approve`, das das Intent zugleich versiegelt.
+- **Eine Entscheidung, die ein Agent trifft,** nennt seine Modelle mit `--model`, wie ein Artefakt
+  (R19).
+
+### Einen Agenten entscheiden lassen
+
+Ein Agent entscheidet ein Gate nur dann selbst, wenn ihm eine Person die Befugnis dazu gegeben
+hat. Auch diese Befugnis ist eine Entscheidung, mit dem Gate `delegation` und dem Agenten als
+Subjekt:
+
+```bash
+MAY=$(ois record decision --gate delegation --subject "$DEV" --outcome approved --by "$PO" \
+  --grant-gate merge --grant-model "$CODER" --valid-until 2027-06-30T00:00:00Z)
+ois record decision --gate merge --subject "$COMMIT" --outcome passed --by "$DEV" \
+  --model "$CODER" --authority "$MAY"
+```
+
+- **`--grant-gate`** nennt jedes Gate, das der Agent entscheiden darf. `--grant-subject`
+  beschränkt die Delegation auf bestimmte Subjekte, `--grant-model` auf bestimmte Modelle, und
+  `--valid-until` beendet sie.
+- **`--authority`** nennt die Delegation, auf der eine Entscheidung beruht. `ois record` prüft
+  die Entscheidung dagegen (Regel R18) und schreibt nichts, was darüber hinausgeht:
+
+  ```
+  ois record: R18: delegation https://ois.acme.example/decisions/dev-agent-v2.1-delegation-7bcd43d09146 does not grant the gate release
+  ```
+
+- Eine Delegation erteilt ein anderer Actor als der, den sie nennt, und ein Delegierter kann
+  seine Befugnis nicht weitergeben. Das Profil [`regulated/v0.2`](/de/profiles/regulated/v0.2/)
+  lässt Intent-Freigaben und Release-Entscheidungen bei Menschen, mit oder ohne Delegation.
 
 ## Findings
 

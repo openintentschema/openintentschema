@@ -120,7 +120,9 @@ ois junit: 2 tests without a criterion key
 - **Evidence** per test and criterion it names: `pass`, `fail`, `skipped` or `error`. A test that
   ran more than once keeps its worst result. Tests without a key are counted and left out.
 - **A test artifact** per test file, pinned by its `sha256` and commit, produced by
-  `--test-producer`: whoever wrote the tests.
+  `--test-producer`: whoever wrote the tests. If an agent wrote them, add `--test-model` for
+  each model it ran on ([Record artifacts, decisions and findings](/record/#actors)); rule R19
+  requires it, and the run is refused without.
 - **`--subject`** names the code or build under test, so that the evidence counts for its release.
 - A key that is not a criterion of the intent, or a test whose file is not in Git, gets no
   evidence and is reported. (Without `--intent`, such a test is pinned by the commit instead.)

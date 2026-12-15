@@ -41,13 +41,15 @@ criteria:
 
 - **`id`** is a URI under your namespace; the same id holds every version of the intent.
 - **`risk`** (`low`, `medium`, `high` or `critical`) says how much is at stake; the profile
-  `regulated/v0.1` requires it.
+  [`regulated/v0.2`](/profiles/regulated/v0.2/) requires it.
 - **`key`** names a criterion for good: it stays the same across versions. An optional
   **`criticality`** (`low`, `medium` or `high`) weights the criterion in the weighted coverage.
 - **`notation`** is `gherkin`, `ears` or `text`; **`kind`** is `functional` or `non-functional`. A
   non-functional criterion can carry a measurable `target`, for example
   `{metric: responseTimeP95, operator: lte, value: 500, unit: ms}`; [`ois measure`](/measure/)
-  records a load test against it.
+  records a load test against it. A target can also state the conditions it holds under: the
+  `statistic`, the `window` it is measured over and the `environment`
+  ([Measure non-functional criteria](/measure/#4-state-the-conditions-of-a-target)).
 
 YAML is read so that it converts to JSON without loss: dates stay text, and tags, merge keys and
 duplicate keys are refused.
@@ -92,7 +94,8 @@ AC-2: changed, evidence is stale
 ```
 
 Evidence for version 1 counts for version 2 only where the criterion is unchanged (section 6.3).
-Changing `criticality` does not make evidence stale. Approve version 2 the same way as version 1.
+Changing `criticality` does not make evidence stale, and neither does reformatting a statement:
+line ends, spaces at the end of a line and empty lines around it do not count (section 6.4). Approve version 2 the same way as version 1.
 
 ## 4. Derive tests from the criteria
 

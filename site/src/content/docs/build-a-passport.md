@@ -52,14 +52,49 @@ ois passport build .ois/ --release-name billing --release-version 2026.10.4 \
   example with `ois record decision --gate release`: `ois passport build` refuses to add a second
   approval for the same build.
 - **Subject:** the statement's subject is the build artifact and its digest, which is what a
-  consumer compares with the artifact they received.
+  consumer compares with the artifact they received. A release of several parts lists each of
+  them ([below](#a-release-of-several-parts)).
 - **Coverage:** the passport reports intent coverage by the
-  [reference method](/methods/basic-intent-coverage/v0.1/) in `assessments`. Leave it out with
+  [reference method](/methods/basic-intent-coverage/v0.2/) in `assessments`. Leave it out with
   `--no-coverage` if you report your own method.
 
 `ois passport` validates the passport before writing it. If it would break a rule, it names the
 rule and writes nothing. Warnings, such as self-declared contexts (R12) or open high findings
 (R13), are shown and the passport is written.
+
+### A release of several parts
+
+A release often ships more than one thing, for example two container images. Record each part,
+and the release as a build that lists them as `--input`:
+
+```bash
+API=$(ois record artifact --digest sha256:4f3c2b1a… --location pkg:oci/billing-api \
+  --kind build --produced-by "$CI")
+WEB=$(ois record artifact --digest sha256:9a8b7c6d… --location pkg:oci/billing-web \
+  --kind build --produced-by "$CI")
+RELEASE=$(ois record artifact dist/release.json --kind build \
+  --location pkg:generic/billing@2026.10.4 --produced-by "$CI" --input "$API" --input "$WEB")
+
+ois passport build .ois/ --release-name billing --release-version 2026.10.4 \
+  --build "$RELEASE" --issuer "$ISSUER" --approve-release-by "$RM" \
+  --subject "billing-api=$API" --subject "billing-web=$WEB" --output passport.json
+```
+
+The statement then names both parts, each with the digest a consumer can compare:
+
+```json
+"subject": [
+  { "name": "billing-api", "digest": { "sha256": "4f3c2b1a…" } },
+  { "name": "billing-web", "digest": { "sha256": "9a8b7c6d…" } }
+]
+```
+
+One release decision covers every subject: each is the released build or one of its inputs (rule
+R16). Without `NAME=`, a subject is named by its artifact's location. Anything else is refused:
+
+```
+ois passport: the subject https://ois.acme.example/artifacts/billing-2026-10-4-py3-none-any-whl-1f148121b804 is neither the build https://ois.acme.example/artifacts/release-json-81ffa6561230 nor one of its inputs, so the release decision does not cover it (R16)
+```
 
 ## Check it
 
@@ -82,7 +117,9 @@ intentCoverageWeighted 0.5
 intentCoverageDiverse 0.5
 ```
 
-`ois coverage` shows per criterion which evidence counts and why the rest does not. It exits with
+`ois coverage` shows per criterion which evidence counts and why the rest does not. Evidence for
+a criterion with a target counts only when it meets the target under its conditions
+([Measure non-functional criteria](/measure/#4-state-the-conditions-of-a-target)). It exits with
 1 if a declared value differs from the computed one. Before the passport exists,
 `ois coverage .ois/ --build "$BUILD"` shows what is still missing.
 
@@ -94,7 +131,9 @@ On GitHub:
 ```
 
 `intentCoverageAttested` counts only evidence whose test context was recorded by another actor
-who signed the passport (rule R12). In an unsigned passport it is 0.
+who signed the passport (rule R12). In an unsigned passport it is 0. `intentCoverageDiverse`
+counts only evidence whose test and subject were made with different models, or where one of the
+two lists no model and comes from a person.
 
 ### Stop below a minimum
 
