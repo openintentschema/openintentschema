@@ -43,6 +43,7 @@ From 1.0, minor versions only add optional fields, so these have to be settled f
   actors.
 - Level 3 in real pipelines: signed passports are little tried. First step: the reference tools
   record their own releases and publish a signed Quality Passport with each.
+- The GitLab CI template of the tools is checked for its form only; run it on a GitLab instance.
 
 **Formal:**
 
