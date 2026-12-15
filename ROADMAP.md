@@ -50,6 +50,18 @@ From 1.0, minor versions only add optional fields, so these have to be settled f
   Passport with each. Proposed start: one intent for the validator with a criterion per integrity
   rule, the conformance tests as evidence, the intent approved by a maintainer, and the passport
   signed keyless in the release workflow.
+  - To build in the tools repository, which holds no OIS records today: the intent and the actors
+    for the maintainer, the pipeline and the test suite; a JUnit report from the test run, which
+    the release workflow does not have; a way for a conformance test to name its rule as the key
+    of a criterion; and the steps that record the evidence, write the release decision, build,
+    sign and publish the passport.
+  - To decide first: (1) the tests and the code come from the same actor, so R5 allows no
+    `derivedFrom: intent` and the reference method gives an intent coverage of 0: accept that, or
+    have the tests derived from the intent by another actor; (2) who makes the release decision
+    R16 asks for, the pipeline as a tool or a maintainer for each release; (3) where the passport
+    is published, for example with a GitHub release, which the tools repository does not create
+    so far; (4) the pseudonymous actor of the maintainer who approves the intent with
+    `ois intent approve`.
 - The GitLab CI template of the tools is checked for its form only; run it on a GitLab instance.
 
 **Formal:**
