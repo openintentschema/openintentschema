@@ -59,7 +59,7 @@ npx ois-tools validate bundle.json               # run without installing
 npm install -g ois-tools                         # or install; Node.js 24 or later
 ```
 
-In CI, `uses: openintentschema/tools/.github/actions/setup@v0.18.0` installs `ois` on GitHub Actions, and
+In CI, `uses: openintentschema/tools/.github/actions/setup@v0.18.1` installs `ois` on GitHub Actions, and
 `.gitlab/ci/ois.gitlab-ci.yml` in the tools repository is a template for GitLab CI; see
 [Getting started](/getting-started/#6-add-it-to-your-pipeline).
 
@@ -87,9 +87,9 @@ A package under another name or scope is not part of the project, even if it car
 
 ```bash
 uvx pypi-attestations@0.0.32 verify pypi --repository https://github.com/openintentschema/tools \
-  pypi:ois_tools-0.18.0-py3-none-any.whl
+  pypi:ois_tools-0.18.1-py3-none-any.whl
 npm audit signatures        # in a project that installed ois-tools
-gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.18.0 --owner openintentschema
+gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.18.1 --owner openintentschema
 ```
 
 The first command checks the PyPI attestation and fails for a package built elsewhere; the second
@@ -101,7 +101,7 @@ verifies the same attestation and names the workflow that built the image:
 cosign verify-attestation --type https://slsa.dev/provenance/v1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github\.com/openintentschema/tools/\.github/workflows/release\.yml@refs/tags/v' \
-  ghcr.io/openintentschema/ois-tools:0.18.0
+  ghcr.io/openintentschema/ois-tools:0.18.1
 ```
 
 Report a package that impersonates the project privately, as the
