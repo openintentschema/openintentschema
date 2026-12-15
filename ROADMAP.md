@@ -16,14 +16,18 @@ Last updated: 2026-12-15.
 
 ## Next version of the specification (0.3)
 
-RFCs in preparation; each needs an issue with the label `rfc` and 14 days for comments
+Four RFCs are open for comment since 2026-12-15, for at least 14 days
 ([GOVERNANCE.md](GOVERNANCE.md)):
 
-- Withdrawing a delegation before `validUntil` (gate `delegation-revocation`, R18).
-- Evidence for a reworded criterion (`restates` on a criterion).
-- The reference method for intent coverage becomes normative, with a rule that compares the
-  declared values with the computed ones.
-- Events stay informative; a binding of their own if implementations come to need one.
+- [#17](https://github.com/openintentschema/openintentschema/issues/17): withdrawing a delegation before `validUntil` (gate `delegation-revocation`, R18).
+- [#18](https://github.com/openintentschema/openintentschema/issues/18): evidence for a reworded criterion (`restates` on a criterion).
+- [#19](https://github.com/openintentschema/openintentschema/issues/19): the reference method for intent coverage becomes normative, with a rule that
+  compares the declared values with the computed ones.
+- [#20](https://github.com/openintentschema/openintentschema/issues/20): events stay informative; a binding of their own if implementations come to need
+  one.
+
+Once they are decided, one pull request brings them into the specification, the schema, the
+examples and the fixtures, and names the issues it closes.
 
 A change to the schema makes a new version with its own URIs, as for 0.2 (RFC #6).
 
@@ -41,8 +45,11 @@ From 1.0, minor versions only add optional fields, so these have to be settled f
 
 - A second design partner round on version 0.2: several intents per run, delegation, models as
   actors.
-- Level 3 in real pipelines: signed passports are little tried. First step: the reference tools
-  record their own releases and publish a signed Quality Passport with each.
+- Level 3 in real pipelines: signed passports are little tried. First step, after the four RFCs
+  above are decided: the reference tools record their own releases and publish a signed Quality
+  Passport with each. Proposed start: one intent for the validator with a criterion per integrity
+  rule, the conformance tests as evidence, the intent approved by a maintainer, and the passport
+  signed keyless in the release workflow.
 - The GitLab CI template of the tools is checked for its form only; run it on a GitLab instance.
 
 **Formal:**
