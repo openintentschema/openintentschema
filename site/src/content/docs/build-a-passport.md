@@ -49,7 +49,8 @@ ois passport build .ois/ --release-name billing --release-version 2026.10.4 \
   them with `--intent` to choose, and narrow the criteria with `--scope`.
 - **Release decision:** `--approve-release-by` records who approved the release, bound to the
   build's digest (rule R16). Leave it out if your release gate already recorded the decision, for
-  example with `ois record decision --gate release`.
+  example with `ois record decision --gate release`: `ois passport build` refuses to add a second
+  approval for the same build.
 - **Subject:** the statement's subject is the build artifact and its digest, which is what a
   consumer compares with the artifact they received.
 - **Coverage:** the passport reports intent coverage by the
@@ -94,6 +95,36 @@ On GitHub:
 
 `intentCoverageAttested` counts only evidence whose test context was recorded by another actor
 who signed the passport (rule R12). In an unsigned passport it is 0.
+
+### Stop below a minimum
+
+`--min` makes the job fail when a measurement is below a minimum, given as a share from 0 to 1.
+With `--per-intent`, the coverage of each intent is shown as well, and the minimum applies to each
+intent instead of to all criteria together, so that a well covered intent does not hide another:
+
+```bash
+ois coverage .ois/ --build "$BUILD" --per-intent --min intentCoverage=0.8
+```
+
+For the records of the worked example, without a scope:
+
+```
+https://ois.acme.example/intents/INT-142@1#AC-1  not covered
+    no evidence
+https://ois.acme.example/intents/INT-142@1#AC-2  covered  https://ois.acme.example/evidence/EV-9021
+https://ois.acme.example/intents/INT-142@1#NFR-1  not covered
+    no evidence
+https://ois.acme.example/intents/INT-142@1  intentCoverage 0.3333  intentCoverageAttested 0.0  intentCoverageWeighted 0.375  intentCoverageDiverse 0.3333
+intentCoverage 0.3333
+intentCoverageAttested 0.0
+intentCoverageWeighted 0.375
+intentCoverageDiverse 0.3333
+ois coverage: intentCoverage 0.3333 of https://ois.acme.example/intents/INT-142@1 is below the minimum 0.8
+```
+
+The command exits with 1 and names every value below its minimum. Repeat `--min` for several
+measurements, for example `--min intentCoverageAttested=0.5`. It only checks: who approved the
+release is still recorded as a release decision.
 
 ## Sign it
 

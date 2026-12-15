@@ -49,7 +49,8 @@ ois passport build .ois/ --release-name billing --release-version 2026.10.4 \
   empfiehlt. Mit `--intent` wählst du sie selbst aus, mit `--scope` grenzt du die Kriterien ein.
 - **Release-Entscheidung:** `--approve-release-by` erfasst, wer das Release freigegeben hat, gebunden an
   den Digest des Builds (Regel R16). Lass die Option weg, wenn dein Release-Gate die Entscheidung
-  bereits erfasst hat, zum Beispiel mit `ois record decision --gate release`.
+  bereits erfasst hat, zum Beispiel mit `ois record decision --gate release`: `ois passport build`
+  lehnt eine zweite Freigabe für denselben Build ab.
 - **Subjekt:** Das Subjekt des Statements ist das Build-Artefakt mit seinem Digest. Damit vergleicht
   ein Konsument das Artefakt, das er erhalten hat.
 - **Abdeckung:** Der Passport meldet in `assessments` die Intent-Abdeckung nach der
@@ -94,6 +95,37 @@ einen Kommentar im Pull Request. Auf GitHub:
 
 `intentCoverageAttested` zählt nur Evidence, deren Testkontext von einem anderen Actor erfasst wurde,
 der den Passport signiert hat (Regel R12). In einem unsignierten Passport ist der Wert 0.
+
+### Unter einem Mindestwert abbrechen
+
+Mit `--min` schlägt der Job fehl, wenn ein Messwert unter einem Mindestwert liegt, angegeben als
+Anteil von 0 bis 1. Mit `--per-intent` wird zusätzlich die Coverage jedes Intents gezeigt, und der
+Mindestwert gilt für jeden Intent statt für alle Kriterien zusammen. So verdeckt ein gut
+abgedeckter Intent keinen anderen:
+
+```bash
+ois coverage .ois/ --build "$BUILD" --per-intent --min intentCoverage=0.8
+```
+
+Für die Records des ausgearbeiteten Beispiels, ohne Scope:
+
+```
+https://ois.acme.example/intents/INT-142@1#AC-1  not covered
+    no evidence
+https://ois.acme.example/intents/INT-142@1#AC-2  covered  https://ois.acme.example/evidence/EV-9021
+https://ois.acme.example/intents/INT-142@1#NFR-1  not covered
+    no evidence
+https://ois.acme.example/intents/INT-142@1  intentCoverage 0.3333  intentCoverageAttested 0.0  intentCoverageWeighted 0.375  intentCoverageDiverse 0.3333
+intentCoverage 0.3333
+intentCoverageAttested 0.0
+intentCoverageWeighted 0.375
+intentCoverageDiverse 0.3333
+ois coverage: intentCoverage 0.3333 of https://ois.acme.example/intents/INT-142@1 is below the minimum 0.8
+```
+
+Der Befehl endet mit Exit-Code 1 und nennt jeden Wert unter seinem Mindestwert. Wiederhole `--min`
+für mehrere Messwerte, zum Beispiel `--min intentCoverageAttested=0.5`. Er prüft nur: Wer das
+Release freigegeben hat, wird weiterhin als Release-Entscheidung erfasst.
 
 ## Signieren
 
