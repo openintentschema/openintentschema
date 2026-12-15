@@ -31,7 +31,8 @@ editors handle reports.
 
 OIS is vendor-neutral. The specification must not require, favour or name any product.
 Vendor-specific data lives in `extensions` under a reverse-DNS namespace; industry-specific
-rules live in profiles. Editors from the same organization must not form a majority.
+rules live in profiles. Editors from one organization must not
+form a majority once more than one organization participates.
 
 ## Foundation
 
