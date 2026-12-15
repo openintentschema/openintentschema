@@ -1393,6 +1393,12 @@ delegation_case(
                                     merge.update(decidedBy=PO), merge.pop("models")))
 
 delegation_case(
+    "delegation-to-an-artifact",
+    "The delegation names the code as its subject. A delegation gives authority to an actor; "
+    "the merge decision that rests on it was not made by that subject either.",
+    lambda doc, delegation, merge: delegation.update(subject=CODE))
+
+delegation_case(
     "delegation-by-agent",
     "An agent delegates the merge gate; R18 says the delegating actor SHOULD be human.",
     lambda doc, delegation, merge: delegation.update(decidedBy=REQ_AGENT, models=[MODEL_A]),

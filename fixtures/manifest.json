@@ -1088,6 +1088,20 @@
       ]
     },
     {
+      "path": "invalid/R18/delegation-to-an-artifact.json",
+      "description": "The delegation names the code as its subject. A delegation gives authority to an actor; the merge decision that rests on it was not made by that subject either.",
+      "expect": [
+        {
+          "rule": "R18",
+          "level": "violation"
+        },
+        {
+          "rule": "R12",
+          "level": "warning"
+        }
+      ]
+    },
+    {
       "path": "invalid/R18/delegation-by-agent.json",
       "description": "An agent delegates the merge gate; R18 says the delegating actor SHOULD be human.",
       "expect": [
