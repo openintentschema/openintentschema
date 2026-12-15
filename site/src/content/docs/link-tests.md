@@ -124,11 +124,15 @@ ois junit: 2 tests without a criterion key
   each model it ran on ([Record artifacts, decisions and findings](/record/#actors)); rule R19
   requires it, and the run is refused without.
 - **`--subject`** names the code or build under test, so that the evidence counts for its release.
+- **`--intent`** names the intent in the version the tests were written for. Without it, the run
+  is for each intent in `.ois/` in its latest approved version
+  ([Several intents in one test suite](#5-several-intents-in-one-test-suite)), and the pipeline
+  stays the same when an intent gets a new version.
 - A key that is not a criterion of the intent, or a test whose file is not in Git, gets no
-  evidence and is reported. (Without `--intent`, such a test is pinned by the commit instead.)
+  evidence and is reported. (In a Level 1 bundle, such a test is pinned by the commit instead.)
 
-The records go to `.ois/`, where [`ois passport build`](/build-a-passport/) finds them; with
-`--intent`, `ois junit` writes no bundle. Error messages and stack traces are not copied.
+The records go to `.ois/`, where [`ois passport build`](/build-a-passport/) finds them; when it
+records evidence for intents, `ois junit` writes no bundle. Error messages and stack traces are not copied.
 
 **In CI**, intents and their approvals are committed in `.ois/`, while evidence arises per run.
 Hand the run's records to the release job as an artifact: upload `.ois/` itself, or one
@@ -156,26 +160,45 @@ code, the evidence says `unknown` and the reason is reported.
 
 A key such as `AC-1` is unique only within its intent, where it stays the same across versions.
 What identifies a criterion everywhere is its reference: intent, version and key, for example
-`https://ois.acme.example/intents/INT-7@1#AC-1`. A test names the key; the intent comes from
-`--intent`. When a suite covers several intents whose keys repeat, let each test name its intent
-as well, and record one run per intent with a `--key-pattern` that includes it. The group in
-parentheses is the key:
+`https://ois.acme.example/intents/INT-7@1#AC-1`.
+
+One run records evidence for several intents. Repeat `--intent`, or leave it out, and the run is
+for each intent in `.ois/` in its latest approved version:
 
 ```bash
 ois junit build/test-results/test/*.xml \
-  --intent https://ois.acme.example/intents/INT-7@1 --key-pattern 'INT-7 (AC-[0-9]+)' \
   --test-producer "$QE" --subject "$BUILD" --written-from-intent
 ```
 
-For a report with the tests `INT-7 AC-1 rounds down` and `INT-8 AC-1 rejects a negative amount`,
-it reports:
+- **A key that one of the intents has** counts for that intent.
+- **A key that several of them have** needs the intent as well. The test names it by the last
+  part of the intent's id, `INT-7` for `https://ois.acme.example/intents/INT-7`, in the same
+  places as the key: `INT-7 AC-1 rounds down` as its name, `INT-7` as a second tag, or
+  `INT-7 AC-1` as its `criterion` property.
+- **A test that names an intent** counts for that intent only.
+
+Take a suite with the tests `INT-7 AC-1 rounds down`, `INT-7 AC-2 rejects a negative amount`,
+`INT-8 AC-1 a reminder names the rounded total`, `AC-3 a reminder follows after thirty days` and
+`AC-1 no reminder before thirty days`. Both intents have an `AC-1`, only `INT-8` has an `AC-3`:
 
 ```
-ois junit: 1 results: 1 derived from the intent, 0 not
+ois junit: 4 results: 4 derived from the intent, 0 not
 ois junit: 1 test without a criterion key
+ois junit: no evidence: tests/reminders.test.js > AC-1 no reminder before thirty days: AC-1 is a criterion of INT-7 and INT-8; name one of them with the key
 ```
 
-Without the pattern, the test for `INT-8` would count as evidence for `AC-1` of `INT-7`. Keep the
-tests of each intent in files of their own: a test file is one artifact with one context, and
-with `--written-from-intent` it holds the criteria of the intent recorded first. Evidence for a
-second intent from the same file says `derivedFrom: unknown`.
+`ois junit` does not guess: a key that fits several intents gives no evidence. A run with
+`--intent` for `INT-7` alone leaves out the tests that name another intent among the records, and
+counts them:
+
+```
+ois junit: 1 test for another intent among the records
+```
+
+A test that names no intent counts for the intents of the run. In a suite for several intents
+whose keys repeat, let every test name its intent.
+
+A test file is one artifact with one context. With `--written-from-intent`, it holds the criteria
+of every intent that the tests in the file name, when they are recorded in one run. Recorded in a
+run per intent, the file keeps the context of the first run, and evidence for the other intents
+says `derivedFrom: unknown`.

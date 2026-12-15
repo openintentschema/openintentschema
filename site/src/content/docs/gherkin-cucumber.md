@@ -110,6 +110,40 @@ ois cucumber: no evidence: features/rounding.feature: Exploratory, large totals 
 The records go to `.ois/`, where [`ois passport build`](/build-a-passport/) finds them. Error
 messages and stack traces from the run are not copied.
 
+## 5. Several features in one run
+
+A Cucumber run usually covers every feature, and each feature is an intent of its own whose keys
+start at `AC-1` again. Tag each feature with its intent, by the last part of the intent's id:
+
+```gherkin
+@INT-7
+Feature: Invoices round to five Rappen
+```
+
+Tags are inherited, so every scenario of the feature names `INT-7`; a rule or a single scenario
+can carry the tag as well. `ois intent from-gherkin` does not take it for a key. Then record the
+run without `--intent`, for each intent in `.ois/` in its latest approved version, or repeat
+`--intent`:
+
+```bash
+ois cucumber cucumber.ndjson --test-producer "$PO" --subject "$BUILD"
+```
+
+For the feature above, a second one tagged `@INT-8` with two scenarios, and a third without an
+intent tag, it reports:
+
+```
+ois cucumber: 4 results: 4 derived from the intent, 0 not
+ois cucumber: no evidence: features/archive.feature: An archived invoice keeps its total (AC-1 is a criterion of INT-7 and INT-8; name one of them with the key)
+ois cucumber: no evidence: features/rounding.feature: Exploratory, large totals (no key tag)
+```
+
+- **A key tag** counts for the one intent that has such a criterion: among the intents the
+  scenario names, or among all intents of the run if it names none.
+- **A key that fits several intents** gives no evidence and is reported; `ois cucumber` does not
+  guess.
+- **A scenario that names an intent the run is not for** gives no evidence and is counted.
+
 ## What it does not show
 
 The scenario text is independent of the code when it is written by someone other than the

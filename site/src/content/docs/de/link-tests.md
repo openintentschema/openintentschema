@@ -131,12 +131,16 @@ ois junit: 2 tests without a criterion key
   es, und ohne wird der Lauf abgelehnt.
 - **`--subject`** nennt den Code oder Build unter Test, damit die Evidence für dessen Release
   zählt.
+- **`--intent`** nennt das Intent in der Version, für die die Tests geschrieben wurden. Ohne es
+  gilt der Lauf für jedes Intent in `.ois/` in seiner neuesten freigegebenen Version
+  ([Mehrere Intents in einer Testsuite](#5-mehrere-intents-in-einer-testsuite)), und die
+  Pipeline bleibt gleich, wenn ein Intent eine neue Version bekommt.
 - Ein Schlüssel, der kein Kriterium des Intents ist, oder ein Test, dessen Datei nicht in Git
-  liegt, bekommt keine Evidence und wird gemeldet. (Ohne `--intent` wird ein solcher Test
+  liegt, bekommt keine Evidence und wird gemeldet. (In einem Level-1-Bundle wird ein solcher Test
   stattdessen durch den Commit festgelegt.)
 
-Die Records landen in `.ois/`, wo [`ois passport build`](/de/build-a-passport/) sie findet; mit
-`--intent` schreibt `ois junit` kein Bundle. Fehlermeldungen und Stacktraces werden nicht übernommen.
+Die Records landen in `.ois/`, wo [`ois passport build`](/de/build-a-passport/) sie findet; wenn
+es Evidence für Intents aufzeichnet, schreibt `ois junit` kein Bundle. Fehlermeldungen und Stacktraces werden nicht übernommen.
 
 **In der CI** sind Intents und ihre Freigaben in `.ois/` committet, während Evidence pro Lauf
 entsteht. Gib die Records des Laufs als Artefakt an den Release-Job weiter: Lade `.ois/` selbst hoch
@@ -166,26 +170,45 @@ die Evidence `unknown`, und der Grund wird gemeldet.
 
 Ein Schlüssel wie `AC-1` ist nur innerhalb seines Intents eindeutig; dort bleibt er über alle
 Versionen gleich. Überall eindeutig ist die Referenz eines Kriteriums: Intent, Version und
-Schlüssel, zum Beispiel `https://ois.acme.example/intents/INT-7@1#AC-1`. Ein Test nennt den
-Schlüssel; das Intent kommt aus `--intent`. Deckt eine Suite mehrere Intents ab, deren Schlüssel
-sich wiederholen, lass jeden Test auch sein Intent nennen und zeichne pro Intent einen Lauf auf,
-mit einem `--key-pattern`, das es enthält. Die Gruppe in Klammern ist der Schlüssel:
+Schlüssel, zum Beispiel `https://ois.acme.example/intents/INT-7@1#AC-1`.
+
+Ein Lauf zeichnet Evidence für mehrere Intents auf. Wiederhole `--intent`, oder lass es weg, dann
+gilt der Lauf für jedes Intent in `.ois/` in seiner neuesten freigegebenen Version:
 
 ```bash
 ois junit build/test-results/test/*.xml \
-  --intent https://ois.acme.example/intents/INT-7@1 --key-pattern 'INT-7 (AC-[0-9]+)' \
   --test-producer "$QE" --subject "$BUILD" --written-from-intent
 ```
 
-Für einen Bericht mit den Tests `INT-7 AC-1 rounds down` und `INT-8 AC-1 rejects a negative amount`
-meldet der Befehl:
+- **Ein Schlüssel, den eines der Intents hat,** zählt für dieses Intent.
+- **Ein Schlüssel, den mehrere haben,** braucht zusätzlich das Intent. Der Test nennt es mit dem
+  letzten Teil der Intent-ID, `INT-7` für `https://ois.acme.example/intents/INT-7`, an denselben
+  Stellen wie den Schlüssel: `INT-7 AC-1 rounds down` als Name, `INT-7` als zweites Tag oder
+  `INT-7 AC-1` als `criterion`-Property.
+- **Ein Test, der ein Intent nennt,** zählt nur für dieses Intent.
+
+Nimm eine Suite mit den Tests `INT-7 AC-1 rounds down`, `INT-7 AC-2 rejects a negative amount`,
+`INT-8 AC-1 a reminder names the rounded total`, `AC-3 a reminder follows after thirty days` und
+`AC-1 no reminder before thirty days`. Beide Intents haben ein `AC-1`, nur `INT-8` hat ein `AC-3`:
 
 ```
-ois junit: 1 results: 1 derived from the intent, 0 not
+ois junit: 4 results: 4 derived from the intent, 0 not
 ois junit: 1 test without a criterion key
+ois junit: no evidence: tests/reminders.test.js > AC-1 no reminder before thirty days: AC-1 is a criterion of INT-7 and INT-8; name one of them with the key
 ```
 
-Ohne das Muster würde der Test für `INT-8` als Evidence für `AC-1` von `INT-7` zählen. Halte die
-Tests jedes Intents in eigenen Dateien: Eine Testdatei ist ein Artefakt mit einem Kontext, und mit
-`--written-from-intent` enthält er die Kriterien des Intents, das zuerst aufgezeichnet wurde.
-Evidence für ein zweites Intent aus derselben Datei sagt `derivedFrom: unknown`.
+`ois junit` rät nicht: Ein Schlüssel, der zu mehreren Intents passt, ergibt keine Evidence. Ein
+Lauf mit `--intent` nur für `INT-7` lässt die Tests aus, die ein anderes Intent aus den Records
+nennen, und zählt sie:
+
+```
+ois junit: 1 test for another intent among the records
+```
+
+Ein Test, der kein Intent nennt, zählt für die Intents des Laufs. Lass in einer Suite für mehrere
+Intents, deren Schlüssel sich wiederholen, jeden Test sein Intent nennen.
+
+Eine Testdatei ist ein Artefakt mit einem Kontext. Mit `--written-from-intent` enthält er die
+Kriterien aller Intents, die die Tests der Datei nennen, wenn sie in einem Lauf aufgezeichnet
+werden. Bei einem Lauf pro Intent behält die Datei den Kontext des ersten Laufs, und Evidence für
+die anderen Intents sagt `derivedFrom: unknown`.

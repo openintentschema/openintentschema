@@ -117,6 +117,42 @@ ois cucumber: no evidence: features/rounding.feature: Exploratory, large totals 
 Die Records landen in `.ois/`, wo [`ois passport build`](/de/build-a-passport/) sie findet.
 Fehlermeldungen und Stacktraces aus dem Lauf werden nicht übernommen.
 
+## 5. Mehrere Features in einem Lauf
+
+Ein Cucumber-Lauf umfasst meist alle Features, und jedes Feature ist ein eigenes Intent, dessen
+Schlüssel wieder bei `AC-1` beginnen. Tagge jedes Feature mit seinem Intent, dem letzten Teil der
+Intent-ID:
+
+```gherkin
+@INT-7
+Feature: Invoices round to five Rappen
+```
+
+Tags werden vererbt, also nennt jedes Szenario des Features `INT-7`; auch eine Rule oder ein
+einzelnes Szenario kann das Tag tragen. `ois intent from-gherkin` hält es nicht für einen
+Schlüssel. Zeichne den Lauf dann ohne `--intent` auf, für jedes Intent in `.ois/` in seiner
+neuesten freigegebenen Version, oder wiederhole `--intent`:
+
+```bash
+ois cucumber cucumber.ndjson --test-producer "$PO" --subject "$BUILD"
+```
+
+Für das Feature oben, ein zweites mit dem Tag `@INT-8` und zwei Szenarien und ein drittes ohne
+Intent-Tag meldet es:
+
+```
+ois cucumber: 4 results: 4 derived from the intent, 0 not
+ois cucumber: no evidence: features/archive.feature: An archived invoice keeps its total (AC-1 is a criterion of INT-7 and INT-8; name one of them with the key)
+ois cucumber: no evidence: features/rounding.feature: Exploratory, large totals (no key tag)
+```
+
+- **Ein Schlüssel-Tag** zählt für das eine Intent, das ein solches Kriterium hat: unter den
+  Intents, die das Szenario nennt, oder unter allen Intents des Laufs, wenn es keines nennt.
+- **Ein Schlüssel, der zu mehreren Intents passt,** ergibt keine Evidence und wird gemeldet;
+  `ois cucumber` rät nicht.
+- **Ein Szenario, das ein Intent nennt, für das der Lauf nicht gilt,** ergibt keine Evidence und
+  wird gezählt.
+
 ## Was es nicht zeigt
 
 Der Text eines Szenarios ist unabhängig vom Code, wenn ihn jemand anderes als die Entwicklerinnen
