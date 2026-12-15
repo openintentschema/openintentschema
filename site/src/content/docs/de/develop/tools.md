@@ -55,7 +55,7 @@ npx ois-tools validate bundle.json               # run without installing
 npm install -g ois-tools                         # or install; Node.js 24 or later
 ```
 
-In CI installiert `uses: openintentschema/tools/.github/actions/setup@v0.15.0` `ois` auf GitHub Actions, und
+In CI installiert `uses: openintentschema/tools/.github/actions/setup@v0.16.0` `ois` auf GitHub Actions, und
 `.gitlab/ci/ois.gitlab-ci.yml` im Tools-Repository ist ein Template für GitLab CI; siehe
 [Erste Schritte](/de/getting-started/#6-in-die-pipeline-einbauen).
 
@@ -83,9 +83,9 @@ Ein Paket unter einem anderen Namen oder Scope gehört nicht zum Projekt, auch w
 
 ```bash
 uvx pypi-attestations@0.0.32 verify pypi --repository https://github.com/openintentschema/tools \
-  pypi:ois_tools-0.15.0-py3-none-any.whl
+  pypi:ois_tools-0.16.0-py3-none-any.whl
 npm audit signatures        # in a project that installed ois-tools
-gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.15.0 --owner openintentschema
+gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.16.0 --owner openintentschema
 ```
 
 Der erste Befehl prüft die Attestierung von PyPI und schlägt für ein anderswo gebautes Paket fehl;
