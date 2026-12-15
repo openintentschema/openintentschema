@@ -93,8 +93,18 @@ gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.17.0 --owner op
 ```
 
 The first command checks the PyPI attestation and fails for a package built elsewhere; the second
-verifies the provenance npm recorded; the third the build provenance of the image. Report a package
-that impersonates the project privately, as the
+verifies the provenance npm recorded; the third the build provenance of the image. `gh` asks for a
+login (`gh auth login`) although the attestation is public. Without a GitHub account, cosign
+verifies the same attestation and names the workflow that built the image:
+
+```bash
+cosign verify-attestation --type https://slsa.dev/provenance/v1 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/openintentschema/tools/\.github/workflows/release\.yml@refs/tags/v' \
+  ghcr.io/openintentschema/ois-tools:0.17.0
+```
+
+Report a package that impersonates the project privately, as the
 [security policy](https://github.com/openintentschema/tools/security/policy) describes.
 
 ## Validate
