@@ -17,7 +17,8 @@ pipeline into OIS records in about 15 minutes.
 ## Status
 
 Specification v0.2, working draft 6, open for discussion with design partners (see the change
-history in the specification). Any part may change before 1.0.
+history in the specification). Any part may change before 1.0. [ROADMAP.md](ROADMAP.md) lists what is
+open before 1.0 and before the transfer to a foundation.
 
 ## Repository layout
 

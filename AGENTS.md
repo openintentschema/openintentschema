@@ -25,6 +25,7 @@ Vendor data goes into `extensions` under a reverse-DNS namespace, industry rules
 | `profiles/` | profile registry and example profiles | [profiles/README.md](profiles/README.md) |
 | `site/` | the website (Astro Starlight) | [site/README.md](site/README.md) |
 | `.github/` | CI, templates, contributing guide, Code of Conduct, security policy | [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) |
+| `ROADMAP.md` | what is published, what comes next, what is open before 1.0 | update it when an item is done, added or dropped |
 
 ## Commands
 
