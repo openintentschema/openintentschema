@@ -68,7 +68,8 @@ ois sign ois-bundle.dsse.json --key ci.key --output ois-bundle.dsse.json
 
 Das Ergebnis ist ein DSSE-Envelope: Payload-Typ `application/vnd.in-toto+json` für einen Passport,
 `application/vnd.ois+json` für ein Bundle und eine Signatur pro Schlüssel. `ois sign` lehnt ein
-Dokument ab, das eine Regel verletzt, damit nichts Fehlerhaftes eine Signatur erhält.
+Dokument ab, das eine Regel verletzt, etwa einen Passport, dessen deklarierte Abdeckung nicht
+stimmt (R21), damit nichts Fehlerhaftes eine Signatur erhält.
 
 ## 4. Verifizieren
 
@@ -85,7 +86,7 @@ ois coverage passport.dsse.json --trusted-key keys/
 | eine Signatur lässt sich mit einem vertrauenswürdigen Schlüssel verifizieren | keine; Kontexte, die der Actor dieses Schlüssels erfasst hat, gelten als bestätigt |
 | die Payload wurde nach dem Signieren geändert | Verletzung `[signature]`; der Envelope gilt als unsigniert |
 | der Envelope hat keine Signatur oder den falschen Payload-Typ | Verletzung `[signature]` |
-| der Schlüssel gehört nicht zu den vertrauenswürdigen | Warnung `[signature]`: sie kann nicht geprüft werden |
+| der Schlüssel gehört nicht zu den vertrauenswürdigen | Warnung `[signature]`: sie kann nicht geprüft werden; Info `[R21]`, wenn der Passport eine bestätigte Abdeckung deklariert, die dann nicht verglichen wird |
 
 Ein Dokument kann einen Prüfer nie dazu bringen, einem Schlüssel zu vertrauen: Schlüssel kommen nur
 vom Prüfer. Tausche öffentliche Schlüssel so aus wie andere Vertrauensanker, zum Beispiel in deiner
@@ -123,7 +124,7 @@ permissions:
   id-token: write        # the workflow's identity for Sigstore
   attestations: write    # store the attestation with the repository
 steps:
-  - uses: openintentschema/tools/.github/actions/setup@v0.18.1
+  - uses: openintentschema/tools/.github/actions/setup@v0.19.0
   - id: passport
     run: |
       ois passport build .ois/ --release-name billing --release-version "$VERSION" \
@@ -137,7 +138,7 @@ steps:
     with:
       subject-name: billing
       subject-digest: sha256:${{ steps.passport.outputs.digest }}
-      predicate-type: https://openintentschema.io/passport/v0.2
+      predicate-type: https://openintentschema.io/passport/v0.3
       predicate-path: predicate.json
   - run: jq -c . "${{ steps.attest.outputs.bundle-path }}" | head -n 1 | jq . > passport.sigstore.json
 ```
@@ -161,7 +162,7 @@ eigener Instanz, die für private Repositories signiert. Für die eigene Instanz
 **Andere Anbieter** funktionieren gleich: GitLab CI, Google Cloud, Buildkite oder die eigene
 Sigstore-Instanz einer Organisation sind eine weitere Vertrauenswurzel und ein weiterer Aussteller im
 Zertifikat. Ausserhalb von GitHub signiert
-`cosign attest-blob --type https://openintentschema.io/passport/v0.2 --predicate predicate.json`.
+`cosign attest-blob --type https://openintentschema.io/passport/v0.3 --predicate predicate.json`.
 Keyless Signieren deckt Passports ab; Bundles werden mit Schlüsseln signiert.
 
 ## Personen

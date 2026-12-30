@@ -43,7 +43,7 @@ criteria:
 
 - **`id`** ist eine URI unter deinem Namespace; dieselbe ID umfasst jede Version des Intents.
 - **`risk`** (`low`, `medium`, `high` oder `critical`) sagt, wie viel auf dem Spiel steht; das
-  Profil [`regulated/v0.2`](/de/profiles/regulated/v0.2/) verlangt es.
+  Profil [`regulated/v0.3`](/de/profiles/regulated/v0.3/) verlangt es.
 - **`key`** benennt ein Kriterium dauerhaft: Der Schlüssel bleibt über alle Versionen gleich. Ein
   optionales **`criticality`** (`low`, `medium` oder `high`) gewichtet das Kriterium in der
   gewichteten Abdeckung.
@@ -97,10 +97,36 @@ AC-1: unchanged, evidence carries over
 AC-2: changed, evidence is stale
 ```
 
-Evidence für Version 1 zählt für Version 2 nur dort, wo das Kriterium unverändert ist (Abschnitt
-6.3). Eine Änderung von `criticality` macht Evidence nicht veraltet, und eine neue Formatierung
+Evidence für Version 1 zählt für Version 2 nur dort, wo das Kriterium unverändert oder neu
+formuliert (`restates`) ist (Abschnitt 6.3). Eine Änderung von `criticality` macht Evidence nicht veraltet, und eine neue Formatierung
 einer Aussage auch nicht: Zeilenenden, Leerzeichen am Zeilenende und Leerzeilen davor und danach
-zählen nicht (Abschnitt 6.4). Gib Version 2 genauso frei wie Version 1.
+zählen nicht (Abschnitt 6.4).
+
+Formuliert eine neue Version ein Kriterium nur anders, zum Beispiel um einen Tippfehler zu
+beheben oder einen Begriff umzubenennen, sag das mit `restates`. Das Feld nennt das Kriterium in
+der früheren Version:
+
+```yaml
+  - key: AC-2
+    restates: https://ois.acme.example/intents/INT-7@1#AC-2
+    notation: ears
+    kind: functional
+    statement: WHEN an invoice amount is below zero, THE billing service SHALL reject the invoice
+```
+
+`ois intent compare` zeigt dann, dass seine Evidence gültig bleibt:
+
+```
+AC-1: unchanged, evidence carries over
+AC-2: restated, evidence carries over
+```
+
+`restates` behauptet, dass die Bedeutung dieselbe ist, und wer Version 2 freigibt, gibt diese
+Behauptung mit frei. Es gilt nur für die Formulierung: `kind` und `target` müssen gleich bleiben
+(Regel R20), sonst lehnt `ois intent approve` das Intent ab. Ein Team, das jedes neu formulierte
+Kriterium erneut testen will, lässt das Feld weg.
+
+Gib Version 2 genauso frei wie Version 1.
 
 ## 4. Tests aus den Kriterien ableiten
 

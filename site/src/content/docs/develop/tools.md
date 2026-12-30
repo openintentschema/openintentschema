@@ -37,9 +37,9 @@ pip install ois-tools                            # or install; Python 3.13 or la
 ois --help                                       # the commands
 ```
 
-The tools follow version 0.2 of the specification and reject records of another version. Records
-and passports of version 0.1 are checked with the releases before 0.17:
-`uvx --from 'ois-tools<0.17' ois validate passport.json`.
+The tools follow version 0.3 of the specification and reject records of another version. Records
+and passports of version 0.2 are checked with the releases 0.17 and 0.18, those of version 0.1 with
+the releases before 0.17: `uvx --from 'ois-tools<0.19' ois validate passport.json`, or `<0.17`.
 
 The commands work for projects in any language: they read JSON, YAML, test reports and the Git
 checkout, not the code. Without Python, use the container image, which runs `ois` and holds git
@@ -59,7 +59,7 @@ npx ois-tools validate bundle.json               # run without installing
 npm install -g ois-tools                         # or install; Node.js 24 or later
 ```
 
-In CI, `uses: openintentschema/tools/.github/actions/setup@v0.18.1` installs `ois` on GitHub Actions, and
+In CI, `uses: openintentschema/tools/.github/actions/setup@v0.19.0` installs `ois` on GitHub Actions, and
 `.gitlab/ci/ois.gitlab-ci.yml` in the tools repository is a template for GitLab CI; see
 [Getting started](/getting-started/#6-add-it-to-your-pipeline).
 
@@ -87,9 +87,9 @@ A package under another name or scope is not part of the project, even if it car
 
 ```bash
 uvx pypi-attestations@0.0.32 verify pypi --repository https://github.com/openintentschema/tools \
-  pypi:ois_tools-0.18.1-py3-none-any.whl
+  pypi:ois_tools-0.19.0-py3-none-any.whl
 npm audit signatures        # in a project that installed ois-tools
-gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.18.1 --owner openintentschema
+gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.19.0 --owner openintentschema
 ```
 
 The first command checks the PyPI attestation and fails for a package built elsewhere; the second
@@ -101,7 +101,7 @@ verifies the same attestation and names the workflow that built the image:
 cosign verify-attestation --type https://slsa.dev/provenance/v1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github\.com/openintentschema/tools/\.github/workflows/release\.yml@refs/tags/v' \
-  ghcr.io/openintentschema/ois-tools:0.18.1
+  ghcr.io/openintentschema/ois-tools:0.19.0
 ```
 
 Report a package that impersonates the project privately, as the
@@ -125,14 +125,14 @@ same-producer.json: violation [R5] $.records[14].derivedFrom: test and subject a
 
 | Level | Meaning | Rules |
 | --- | --- | --- |
-| violation | A MUST is broken; the input does not conform. | the schema, the signature, R1–R5, R10, R11, R14–R19 |
+| violation | A MUST is broken; the input does not conform. | the schema, the signature, R1–R5, R10, R11, R14–R21 |
 | warning | A rule asks for a report; the input still conforms. | the signature (key or root not trusted), R8, R12, R13 |
-| info | A SHOULD is not followed. | R1, R9, R15, R18 |
+| info | A SHOULD is not followed, or a declared value could not be checked (R21). | R1, R9, R15, R18, R20, R21 |
 
-Profiles add rules: `ois validate` checks [regulated/v0.2](/profiles/regulated/v0.2/) (rules
-`regulated/P1` to `regulated/P4`) and [autonomy/v0.1](/profiles/autonomy/v0.1/) (rule
-`autonomy/A1`) when a record lists them, or with `--profile regulated/v0.2`. Asked for with
-`--profile autonomy/v0.1`, the autonomy level is required of every agent, not only of those that
+Profiles add rules: `ois validate` checks [regulated/v0.3](/profiles/regulated/v0.3/) (rules
+`regulated/P1` to `regulated/P4`) and [autonomy/v0.2](/profiles/autonomy/v0.2/) (rule
+`autonomy/A1`) when a record lists them, or with `--profile regulated/v0.3`. Asked for with
+`--profile autonomy/v0.2`, the autonomy level is required of every agent, not only of those that
 list the profile.
 
 A signed document is verified with the public keys passed as `--trusted-key`, a Sigstore bundle against the trusted
@@ -146,9 +146,9 @@ A second implementation of the validator and of `ois coverage`, for Node.js 24 o
 published on npm as
 [`ois-tools`](https://www.npmjs.com/package/ois-tools); the source is in
 [openintentschema/tools-js](https://github.com/openintentschema/tools-js). It checks the same:
-Appendix B, R1 to R5 and R8 to R19, the profiles `regulated/v0.2` and `autonomy/v0.1`, DSSE and
-keyless Sigstore signatures, with the same options, reports and exit codes; version 0.2 of the
-specification from release 0.5.0. It reads JSON; YAML drafts of intents
+Appendix B, R1 to R5 and R8 to R21, the profiles `regulated/v0.3` and `autonomy/v0.2`, DSSE and
+keyless Sigstore signatures, with the same options, reports and exit codes; version 0.3 of the
+specification from release 0.6.0, version 0.2 in release 0.5. It reads JSON; YAML drafts of intents
 are read by the Python package only:
 
 ```bash

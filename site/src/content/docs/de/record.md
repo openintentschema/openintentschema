@@ -43,7 +43,7 @@ der nächste Befehl sie verwenden kann.
   Was ein Agent produziert oder entscheidet, nennt die Modelle, auf denen er lief. Ein
   Modellwechsel braucht deshalb keine neue Version des Agenten.
 - **`--autonomy-level`** (0 bis 3) sagt, wie selbstständig ein Agent handelt, wie es das Profil
-  [`autonomy/v0.1`](/de/profiles/autonomy/v0.1/) definiert; der Agent führt dann dieses Profil
+  [`autonomy/v0.2`](/de/profiles/autonomy/v0.2/) definiert; der Agent führt dann dieses Profil
   auf.
 - **Personen:** Verwende ein Pseudonym als Namen. Das Subjekt einer Identität darf
 keine E-Mail-Adresse sein (Abschnitt 12). Ein Actor, der signiert, erhält seinen Schlüssel mit
@@ -114,7 +114,7 @@ ois record decision --gate evidence-revocation --subject "$EVIDENCE" --by "$QE" 
   vergleicht dann die Digests des Builds und seiner Inputs mit den Subjekten des Passports.
 - Bei den **vordefinierten Gates** aus Spezifikation Abschnitt 4.6 werden Subjekt und Ergebnis
   geprüft. Eine Merge-Entscheidung nimmt Code, ein Release einen Build. Ein Evidence-Widerruf ist
-  immer `rejected` und nennt seine Begründung (R11).
+  immer `rejected` und nennt seine Begründung (R11), ebenso der Widerruf einer Delegation.
 - Intent-Freigaben schreibt `ois intent approve`, das das Intent zugleich versiegelt.
 - **Eine Entscheidung, die ein Agent trifft,** nennt seine Modelle mit `--model`, wie ein Artefakt
   (R19).
@@ -139,11 +139,26 @@ ois record decision --gate merge --subject "$COMMIT" --outcome passed --by "$DEV
   die Entscheidung dagegen (Regel R18) und schreibt nichts, was darüber hinausgeht:
 
   ```
-  ois record: R18: delegation https://ois.acme.example/decisions/dev-agent-v2.1-delegation-7bcd43d09146 does not grant the gate release
+  ois record: R18: delegation https://ois.acme.example/decisions/dev-agent-v2.1-delegation-2055ced2bd1a does not grant the gate release
+  ```
+
+- **Um eine Delegation** vor ihrem Ende **zu widerrufen,** erfasse eine Entscheidung mit dem Gate
+  `delegation-revocation` und dem Grund:
+
+  ```bash
+  ois record decision --gate delegation-revocation --subject "$MAY" --by "$PO" \
+    --rationale "Dev Agent 2.1 is replaced by 2.2"
+  ```
+
+  Frühere Entscheidungen behalten ihre Befugnis. Eine Entscheidung, die ab dann unter der
+  Delegation getroffen wird, wird abgelehnt:
+
+  ```
+  ois record: R18: delegation https://ois.acme.example/decisions/dev-agent-v2.1-delegation-2055ced2bd1a was withdrawn at 2026-12-30T16:31:09Z by https://ois.acme.example/decisions/dev-agent-v2.1-delegation-2055ced2bd1a-delegation-revocation-c4580a9a4b8e, no later than this decision
   ```
 
 - Eine Delegation erteilt ein anderer Actor als der, den sie nennt, und ein Delegierter kann
-  seine Befugnis nicht weitergeben. Das Profil [`regulated/v0.2`](/de/profiles/regulated/v0.2/)
+  seine Befugnis nicht weitergeben. Das Profil [`regulated/v0.3`](/de/profiles/regulated/v0.3/)
   lässt Intent-Freigaben und Release-Entscheidungen bei Menschen, mit oder ohne Delegation.
 
 ## Findings

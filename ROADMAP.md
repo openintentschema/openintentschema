@@ -11,22 +11,9 @@ Last updated: 2026-12-30.
 - Specification v0.3 (working draft 7), with its schema, fixtures and the profiles
   `regulated/v0.3` and `autonomy/v0.2`. Versions 0.1 and 0.2 stay published and frozen.
 - Reference tools: `ois-tools` for Python (PyPI, container image) and the validator for Node.js
-  (npm). Their changelogs list the releases.
+  (npm), both for version 0.3 since `ois-tools` 0.19 on PyPI and 0.6 on npm. Their changelogs list
+  the releases.
 - Guides in English and German on [openintentschema.io](https://openintentschema.io).
-
-## Next: the tools follow version 0.3
-
-Version 0.3 carries the RFCs
-[#17](https://github.com/openintentschema/openintentschema/issues/17) to
-[#20](https://github.com/openintentschema/openintentschema/issues/20): withdrawing a delegation,
-evidence for a reworded criterion, the normative reference method with a check of declared values,
-and events that stay informative. The released tools follow version 0.2. To do, in this order
-([specification/README.md](specification/README.md)):
-
-- `ois-tools`, then `tools-js`: the new gate in R18, carry-over through `restates` in R4 and in the
-  coverage, R20, R21, the `subject` of a measurement, the new profile versions, and the coverage
-  values of the fixture manifest as a test of the computation.
-- The guides, English and German, from runs of those releases.
 
 ## Before 1.0
 
@@ -41,11 +28,10 @@ From 1.0, minor versions only add optional fields, so these have to be settled f
 
 - A second design partner round on version 0.3: several intents per run, delegation and its
   withdrawal, reworded criteria, models as actors, declared coverage.
-- Level 3 in real pipelines: signed passports are little tried. First step, once the
-  tools follow version 0.3: they record their own releases and publish a signed Quality Passport
-  with each. Proposed start: one intent for the validator with a criterion per integrity rule, the
-  conformance tests as evidence, the intent approved by a maintainer, and the passport signed
-  keyless in the release workflow.
+- Level 3 in real pipelines: signed passports are little tried. First step: the tools
+  record their own releases and publish a signed Quality Passport with each. Proposed start: one
+  intent for the validator with a criterion per integrity rule, the conformance tests as evidence,
+  the intent approved by a maintainer, and the passport signed keyless in the release workflow.
   - To build in the tools repository, which holds no OIS records today: the intent and the actors
     for the maintainer, the pipeline and the test suite; a JUnit report from the test run, which
     the release workflow does not have; a way for a conformance test to name its rule as the key
