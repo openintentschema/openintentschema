@@ -23,8 +23,6 @@ evidence for a reworded criterion, the normative reference method with a check o
 and events that stay informative. The released tools follow version 0.2. To do, in this order
 ([specification/README.md](specification/README.md)):
 
-- Record the keyless signed fixture again on `main`; until then two fixtures are left out and
-  `fixtures/generate.py --check` fails.
 - `ois-tools`, then `tools-js`: the new gate in R18, carry-over through `restates` in R4 and in the
   coverage, R20, R21, the `subject` of a measurement, the new profile versions, and the coverage
   values of the fixture manifest as a test of the computation.
