@@ -41,7 +41,8 @@ cd site && npm ci && npm run build    # website; fails on a broken internal link
 
 - Data model, integrity rules, schema, conformance levels or passport format: an RFC issue first,
   then one pull request that updates specification text, Appendix A/B, `schema/`, `examples/`,
-  `fixtures/generate.py` and the change history table of the specification together.
+  `fixtures/generate.py` and the change history table of the specification together. That table
+  has one short line per draft.
 - Never edit fixture JSON by hand; change `fixtures/generate.py` and regenerate. The one input
   that cannot be generated, the keyless Sigstore bundle `fixtures/sigstore/passport.sigstore.json`,
   is recorded by `.github/workflows/sigstore-fixtures.yml` (run by hand on `main`, artifact
