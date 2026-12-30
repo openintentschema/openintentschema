@@ -59,7 +59,7 @@ npx ois-tools validate bundle.json               # run without installing
 npm install -g ois-tools                         # or install; Node.js 24 or later
 ```
 
-In CI, `uses: openintentschema/tools/.github/actions/setup@v0.19.1` installs `ois` on GitHub Actions, and
+In CI, `uses: openintentschema/tools/.github/actions/setup@v0.19.3` installs `ois` on GitHub Actions, and
 `.gitlab/ci/ois.gitlab-ci.yml` in the tools repository is a template for GitLab CI; see
 [Getting started](/getting-started/#6-add-it-to-your-pipeline).
 
@@ -87,9 +87,9 @@ A package under another name or scope is not part of the project, even if it car
 
 ```bash
 uvx pypi-attestations@0.0.32 verify pypi --repository https://github.com/openintentschema/tools \
-  pypi:ois_tools-0.19.1-py3-none-any.whl
+  pypi:ois_tools-0.19.3-py3-none-any.whl
 npm audit signatures        # in a project that installed ois-tools
-gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.19.1 --owner openintentschema
+gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.19.3 --owner openintentschema
 ```
 
 The first command checks the PyPI attestation and fails for a package built elsewhere; the second
@@ -101,18 +101,20 @@ verifies the same attestation and names the workflow that built the image:
 cosign verify-attestation --type https://slsa.dev/provenance/v1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github\.com/openintentschema/tools/\.github/workflows/release\.yml@refs/tags/v' \
-  ghcr.io/openintentschema/ois-tools:0.19.1
+  ghcr.io/openintentschema/ois-tools:0.19.3
 ```
 
 ### The passport of a release
 
-From 0.19.1 on, the tools for Python record their own releases: each
-[GitHub release](https://github.com/openintentschema/tools/releases) carries the wheel and the
-sdist as published on PyPI, `SHA256SUMS` and a signed Quality Passport. It is an example from a real
-pipeline and one more way to check a download. With cosign 3 or later:
+Both packages record their own releases, for Python from 0.19.1 on and for Node.js from 0.6.1 on.
+Each GitHub release ([Python](https://github.com/openintentschema/tools/releases),
+[Node.js](https://github.com/openintentschema/tools-js/releases)) carries the package as published on
+PyPI or npm, `SHA256SUMS` and a signed Quality Passport. The text of the release shows what the
+passport states: who did what, and each requirement with its result. It is an example from a real
+pipeline and one more way to check a download. With cosign 3 or later, for the wheel:
 
 ```bash
-version=0.19.1
+version=0.19.3
 release=https://github.com/openintentschema/tools/releases/download/v$version
 curl -LO $release/ois_tools-$version-py3-none-any.whl
 curl -LO $release/ois-tools-$version.passport.sigstore.json
@@ -133,10 +135,24 @@ uvx --from 'ois-tools[sigstore]' ois validate ois-tools-$version.passport.sigsto
 ```
 
 ```
-ois-tools-0.19.1.passport.sigstore.json: conforms
+ois-tools-0.19.3.passport.sigstore.json: conforms
 ```
 
-In 0.19.1 the passport states:
+The same for the npm package, which another repository signs:
+
+```bash
+version=0.6.2
+npm pack ois-tools@$version
+curl -LO https://github.com/openintentschema/tools-js/releases/download/v$version/ois-tools-$version.passport.sigstore.json
+cosign verify-blob-attestation ois-tools-$version.tgz \
+  --bundle ois-tools-$version.passport.sigstore.json \
+  --type https://openintentschema.io/passport/v0.3 \
+  --certificate-identity https://github.com/openintentschema/tools-js/.github/workflows/release.yml@refs/tags/v$version \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+npx ois-tools validate ois-tools-$version.passport.sigstore.json --trusted-root trusted_root.json
+```
+
+In 0.19.3 the passport states:
 
 | What | Who | Record |
 | --- | --- | --- |
@@ -154,7 +170,7 @@ uvx --from 'ois-tools[sigstore]' ois coverage ois-tools-$version.passport.sigsto
 
 ```
 https://openintentschema.io/records/tools/intents/validator@1#R1  not covered
-    https://openintentschema.io/records/tools/evidence/R1-5f9e16e74e4e: derivedFrom is unknown
+    https://openintentschema.io/records/tools/evidence/R1-975fa352eb38: derivedFrom is unknown
 ```
 
 `derivedFrom` would be `intent` if someone other than the author of the code had written the

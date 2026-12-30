@@ -4,7 +4,7 @@ What is published, what comes next, and what is open before version 1.0 and befo
 to a foundation. The open questions of the specification itself are in its Appendix C; this file
 adds the work around them. It is updated whenever an item is done, added or dropped.
 
-Last updated: 2026-12-30.
+Last updated: 2026-12-31.
 
 ## Published
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-30.
   `regulated/v0.3` and `autonomy/v0.2`. Versions 0.1 and 0.2 stay published and frozen.
 - Reference tools: `ois-tools` for Python (PyPI, container image) and the validator for Node.js
   (npm), both for version 0.3 since `ois-tools` 0.19 on PyPI and 0.6 on npm. Their changelogs list
-  the releases. Since 0.19.1 each release of the Python package carries a signed Quality Passport.
+  the releases. Each release of both packages carries a signed Quality Passport.
 - Guides in English and German on [openintentschema.io](https://openintentschema.io).
 
 ## Before 1.0
@@ -31,13 +31,10 @@ From 1.0, minor versions only add optional fields, so these have to be settled f
 
 - A second design partner round on version 0.3: several intents per run, delegation and its
   withdrawal, reworded criteria, models as actors, declared coverage.
-- Level 3 in real pipelines: signed passports are little tried. `ois-tools` for Python publishes one
-  with each release since 0.19.1. Next: the same for the validator for Node.js, and tests written
-  from the intent by an actor who does not know the code, because the coverage of those passports
-  is 0 as long as one agent writes code and tests.
-- Passports of several releases cannot be read together yet (R10): the test artifact and the actor of
-  the JUnit adapter keep their id, but get another `createdAt` in each run. Each passport is valid
-  by itself. Next in `ois-tools`.
+- Level 3 in real pipelines: signed passports are little tried outside of this project, whose two
+  packages publish one with each release. Next: tests written from the intent by an actor who does
+  not know the code, because the coverage of those passports is 0 as long as one agent writes code
+  and tests.
 - The GitLab CI template of the tools is checked for its form only; run it on a GitLab instance.
 
 **Formal:**
