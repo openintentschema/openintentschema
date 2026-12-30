@@ -35,6 +35,9 @@ From 1.0, minor versions only add optional fields, so these have to be settled f
   with each release since 0.19.1. Next: the same for the validator for Node.js, and tests written
   from the intent by an actor who does not know the code, because the coverage of those passports
   is 0 as long as one agent writes code and tests.
+- Passports of several releases cannot be read together yet (R10): the test artifact and the actor of
+  the JUnit adapter keep their id, but get another `createdAt` in each run. Each passport is valid
+  by itself. Next in `ois-tools`.
 - The GitLab CI template of the tools is checked for its form only; run it on a GitLab instance.
 
 **Formal:**
