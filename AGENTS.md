@@ -55,9 +55,9 @@ cd site && npm ci && npm run build    # website; fails on a broken internal link
   versions in `site/src/content/docs/de/` change with them (du, Swiss spelling, identical code
   blocks, see [site/README.md](site/README.md)).
 - Frozen specification versions are listed in `site/spec-versions.json`.
-- Versioned URLs on the site (`/schema/v0.2/`, `/passport/v0.2/`,
-  `/methods/basic-intent-coverage/v0.2/`, the profile pages, and all of these under `v0.1`) never
-  change meaning; a correction is a new version, and the earlier one stays published
+- Versioned URLs on the site (`/schema/v0.3/`, `/passport/v0.3/`,
+  `/methods/basic-intent-coverage/v0.3/`, the profile pages, and all of these under `v0.1` and
+  `v0.2`) never change meaning; a correction is a new version, and the earlier one stays published
   ([site/README.md](site/README.md)).
 - English everywhere. RFC 2119 keywords in capitals only where normative.
 - Code comments state only the essentials; rationale goes to the README of the directory.

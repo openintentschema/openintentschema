@@ -20,7 +20,7 @@ const pages = {
   'profiles/README.md': '/profiles/',
 };
 // Every published profile version stays a page.
-const profiles = ['regulated/v0.2', 'regulated/v0.1', 'autonomy/v0.1'];
+const profiles = ['regulated/v0.3', 'regulated/v0.2', 'regulated/v0.1', 'autonomy/v0.2', 'autonomy/v0.1'];
 for (const profile of profiles) pages[`profiles/${profile}/README.md`] = `/profiles/${profile}/`;
 
 const read = (path) => readFileSync(new URL(path, root), 'utf8');

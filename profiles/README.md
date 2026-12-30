@@ -10,9 +10,11 @@ satisfy it.
 
 | Profile | URI | Status | Owner |
 | --- | --- | --- | --- |
-| [Regulated industries](regulated/v0.2/) | `https://openintentschema.io/profiles/regulated/v0.2` | example, draft, for OIS 0.2 | OIS editors |
+| [Regulated industries](regulated/v0.3/) | `https://openintentschema.io/profiles/regulated/v0.3` | example, draft, for OIS 0.3 | OIS editors |
+| [Regulated industries](regulated/v0.2/) | `https://openintentschema.io/profiles/regulated/v0.2` | example, for OIS 0.2 | OIS editors |
 | [Regulated industries](regulated/v0.1/) | `https://openintentschema.io/profiles/regulated/v0.1` | example, for OIS 0.1 | OIS editors |
-| [Autonomy levels](autonomy/v0.1/) | `https://openintentschema.io/profiles/autonomy/v0.1` | draft, for OIS 0.2 | OIS editors |
+| [Autonomy levels](autonomy/v0.2/) | `https://openintentschema.io/profiles/autonomy/v0.2` | draft, for OIS 0.3 | OIS editors |
+| [Autonomy levels](autonomy/v0.1/) | `https://openintentschema.io/profiles/autonomy/v0.1` | for OIS 0.2 | OIS editors |
 
 ## What a profile provides
 
@@ -27,9 +29,10 @@ satisfy it.
 
 ## Checking a profile
 
-The reference tools check `regulated/v0.2` and `autonomy/v0.1`: `ois validate` applies a profile
-when a record lists its URI, or with `--profile regulated/v0.2`. The conformance fixtures test
-each rule (`fixtures/invalid/regulated/`, `fixtures/invalid/autonomy/`).
+The reference tools check the profiles for the version of OIS they follow, `regulated/v0.2` and
+`autonomy/v0.1` for OIS 0.2: `ois validate` applies a profile when a record lists its URI, or with
+`--profile regulated/v0.2`. The conformance fixtures test each rule of the current versions
+(`fixtures/invalid/regulated/`, `fixtures/invalid/autonomy/`).
 
 ## Registering a profile
 

@@ -4,32 +4,31 @@ What is published, what comes next, and what is open before version 1.0 and befo
 to a foundation. The open questions of the specification itself are in its Appendix C; this file
 adds the work around them. It is updated whenever an item is done, added or dropped.
 
-Last updated: 2026-12-15.
+Last updated: 2026-12-30.
 
 ## Published
 
-- Specification v0.2 (working draft 6), with its schema, fixtures and the profiles
-  `regulated/v0.2` and `autonomy/v0.1`. Version 0.1 stays published and frozen.
+- Specification v0.3 (working draft 7), with its schema, fixtures and the profiles
+  `regulated/v0.3` and `autonomy/v0.2`. Versions 0.1 and 0.2 stay published and frozen.
 - Reference tools: `ois-tools` for Python (PyPI, container image) and the validator for Node.js
   (npm). Their changelogs list the releases.
 - Guides in English and German on [openintentschema.io](https://openintentschema.io).
 
-## Next version of the specification (0.3)
+## Next: the tools follow version 0.3
 
-Four RFCs are open for comment since 2026-12-15, for at least 14 days
-([GOVERNANCE.md](GOVERNANCE.md)):
+Version 0.3 carries the RFCs
+[#17](https://github.com/openintentschema/openintentschema/issues/17) to
+[#20](https://github.com/openintentschema/openintentschema/issues/20): withdrawing a delegation,
+evidence for a reworded criterion, the normative reference method with a check of declared values,
+and events that stay informative. The released tools follow version 0.2. To do, in this order
+([specification/README.md](specification/README.md)):
 
-- [#17](https://github.com/openintentschema/openintentschema/issues/17): withdrawing a delegation before `validUntil` (gate `delegation-revocation`, R18).
-- [#18](https://github.com/openintentschema/openintentschema/issues/18): evidence for a reworded criterion (`restates` on a criterion).
-- [#19](https://github.com/openintentschema/openintentschema/issues/19): the reference method for intent coverage becomes normative, with a rule that
-  compares the declared values with the computed ones.
-- [#20](https://github.com/openintentschema/openintentschema/issues/20): events stay informative; a binding of their own if implementations come to need
-  one.
-
-Once they are decided, one pull request brings them into the specification, the schema, the
-examples and the fixtures, and names the issues it closes.
-
-A change to the schema makes a new version with its own URIs, as for 0.2 (RFC #6).
+- Record the keyless signed fixture again on `main`; until then two fixtures are left out and
+  `fixtures/generate.py --check` fails.
+- `ois-tools`, then `tools-js`: the new gate in R18, carry-over through `restates` in R4 and in the
+  coverage, R20, R21, the `subject` of a measurement, the new profile versions, and the coverage
+  values of the fixture manifest as a test of the computation.
+- The guides, English and German, from runs of those releases.
 
 ## Before 1.0
 
@@ -39,17 +38,16 @@ From 1.0, minor versions only add optional fields, so these have to be settled f
 
 - Proof of derivation: how a producer shows that a test's `context` is complete.
 - Runtime attestation: how a runtime proves that it recorded a context faithfully.
-- The three RFC subjects above: delegation, evidence across versions, the reference method.
 
 **Practice:**
 
-- A second design partner round on version 0.2: several intents per run, delegation, models as
-  actors.
-- Level 3 in real pipelines: signed passports are little tried. First step, after the four RFCs
-  above are decided: the reference tools record their own releases and publish a signed Quality
-  Passport with each. Proposed start: one intent for the validator with a criterion per integrity
-  rule, the conformance tests as evidence, the intent approved by a maintainer, and the passport
-  signed keyless in the release workflow.
+- A second design partner round on version 0.3: several intents per run, delegation and its
+  withdrawal, reworded criteria, models as actors, declared coverage.
+- Level 3 in real pipelines: signed passports are little tried. First step, once the
+  tools follow version 0.3: they record their own releases and publish a signed Quality Passport
+  with each. Proposed start: one intent for the validator with a criterion per integrity rule, the
+  conformance tests as evidence, the intent approved by a maintainer, and the passport signed
+  keyless in the release workflow.
   - To build in the tools repository, which holds no OIS records today: the intent and the actors
     for the maintainer, the pipeline and the test suite; a JUnit report from the test run, which
     the release workflow does not have; a way for a conformance test to name its rule as the key

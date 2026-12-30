@@ -10,8 +10,8 @@
 
 Every fixture starts from one of three consistent bases (a bundle, a passport and a Level 1
 bundle) and changes exactly one thing. Intent and criterion digests are computed with RFC 8785,
-independently of any validator; signed fixtures use fixed Ed25519 test keys. See README.md for
-the format and the rule semantics.
+independently of any validator, and so are the values of the reference method (Appendix D); signed
+fixtures use fixed Ed25519 test keys. See README.md for the format and the rule semantics.
 
     uv run fixtures/generate.py           # write the fixtures and manifest.json
     uv run fixtures/generate.py --check   # fail if a file is out of date or a fixture does
@@ -23,14 +23,18 @@ import base64
 import copy
 import hashlib
 import json
+import re
 import sys
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
 import rfc8785
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from jsonschema import Draft202012Validator
@@ -41,9 +45,9 @@ SCHEMA = HERE.parent / "schema" / "ois.schema.json"
 
 NS = "https://ois.acme.example"
 STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
-OIS = "0.2"
-PREDICATE_TYPE = "https://openintentschema.io/passport/v0.2"
-METHOD = "https://openintentschema.io/methods/basic-intent-coverage/v0.2"
+OIS = "0.3"
+PREDICATE_TYPE = "https://openintentschema.io/passport/v0.3"
+METHOD = "https://openintentschema.io/methods/basic-intent-coverage/v0.3"
 CRITERION_FIELDS = ("key", "statement", "notation", "kind", "target", "language")
 
 Doc = dict[str, Any]
@@ -204,6 +208,7 @@ AC1 = (
     "then the new address is saved with the chosen effective date"
 )
 AC2 = "WHEN an address cannot be assigned to a canton, THE portal SHALL flag the premium region for manual review"
+AC2_REWORDED = "WHEN an address cannot be assigned to a canton, THE portal SHALL mark the premium region for manual review"
 AC2_CHANGED = (
     "WHEN an address cannot be assigned to a canton, THE portal SHALL flag the premium region "
     "for manual review and notify the customer"
@@ -357,6 +362,19 @@ def passport(recs: list[Doc] | None = None) -> Doc:
     return seal(statement)
 
 
+def declare(doc: Doc, value: Any, name: str = "intentCoverage", **fields: Any) -> Doc:
+    """Declare one more value under the reference method."""
+    entry = {"name": name, "value": value, "method": METHOD, **fields}
+    doc["predicate"].setdefault("assessments", []).append(entry)
+    return doc
+
+
+def redeclare(doc: Doc, value: Any, name: str = "intentCoverage", **fields: Any) -> Doc:
+    """Declare this value instead of the one the base passport declares."""
+    doc["predicate"]["assessments"] = []
+    return declare(doc, value, name, **fields)
+
+
 L1_ADAPTER = actor_ref("junit-adapter", "0.3")
 L1_SUITE = actor_ref("billing-test-suite", "legacy")
 L1_INTENT = ref("intents", "INT-900")
@@ -420,11 +438,24 @@ def resolved_finding(doc: Doc, decided_by: str) -> Doc:
     return with_support(doc, finding("FND-18"), fix, later, resolution)
 
 
-def add_version_2(doc: Doc, status: str = "approved", ac2: str = AC2_CHANGED) -> Doc:
-    records(doc).append(intent(2, status=status, ac2=ac2, created_at="2026-10-19T09:00:00Z"))
+def add_version_2(doc: Doc, status: str = "approved", ac2: str = AC2_CHANGED,
+                  restates: dict[str, str] | None = None) -> Doc:
+    """Version 2 of the intent; `restates` maps a criterion key to the reference it restates."""
+    second = intent(2, status=status, ac2=ac2, created_at="2026-10-19T09:00:00Z")
+    for criterion in second["criteria"]:
+        if criterion["key"] in (restates or {}):
+            criterion["restates"] = restates[criterion["key"]]
+    records(doc).append(second)
     if status == "approved":
         records(doc).append(approval("DEC-78", 2, decided_at="2026-10-19T10:00:00Z"))
     return seal(doc)
+
+
+def list_version(doc: Doc, version: int) -> Doc:
+    """The passport lists this version of the intent, with AC-1 and AC-2 in scope."""
+    doc["predicate"]["intents"] = [intent_ref("INT-142", version)]
+    doc["predicate"]["scope"] = [intent_ref("INT-142", version, k) for k in ("AC-1", "AC-2")]
+    return doc
 
 
 # --- fixtures ----------------------------------------------------------------------------
@@ -540,7 +571,7 @@ def _() -> Doc:
          "that produced none of it (R14), so R13 has nothing to report.",
          R12_UNSIGNED)
 def _() -> Doc:
-    return resolved_finding(passport(), QE_LEAD)
+    return resolved_finding(redeclare(passport(), 1.0), QE_LEAD)
 
 
 @fixture("valid/passport-low-finding.json",
@@ -648,6 +679,167 @@ fixture("valid/delegated-merge.json",
         R12_UNSIGNED)(delegated_merge)
 
 
+REVOCATION = ref("decisions", "DEC-882")
+
+
+def revoked_delegation(at: str, **fields: Any) -> Doc:
+    """The delegated merge, decided at 09:42, and a revocation of its delegation."""
+    doc = delegated_merge()
+    records(doc).append(record(
+        "decision", REVOCATION, at, **{
+            "gate": "delegation-revocation", "subject": DELEGATION, "outcome": "rejected",
+            "decidedBy": PO, "decidedAt": at,
+            "rationale": "The agent's instructions leave out the security review", **fields}))
+    return doc
+
+
+@fixture("valid/delegation-revoked-later.json",
+         "The delegation is withdrawn after the merge it covers. A decision made before the "
+         "revocation keeps its authority (R18).",
+         R12_UNSIGNED)
+def _() -> Doc:
+    return revoked_delegation("2026-10-19T12:00:00Z")
+
+
+@fixture("valid/restated-context.json",
+         "Version 2 rewords AC-2 and says with restates that its meaning is that of version 1. "
+         "Evidence for version 2 rests on a test whose context names version 1, from which the "
+         "criterion carries over (R4).",
+         R12_UNSIGNED)
+def _() -> Doc:
+    doc = add_version_2(base_bundle(), ac2=AC2_REWORDED,
+                        restates={"AC-2": intent_ref("INT-142", 1, "AC-2")})
+    get(doc, EVIDENCE)["criterion"] = intent_ref("INT-142", 2, "AC-2")
+    return doc
+
+
+def restated_passport() -> Doc:
+    return list_version(add_version_2(
+        passport(), ac2=AC2_REWORDED, restates={"AC-2": intent_ref("INT-142", 1, "AC-2")}), 2)
+
+
+fixture("valid/restated-criterion.json",
+        "The passport lists version 2, whose AC-2 restates that of version 1. The evidence for "
+        "version 1 carries over, so the declared coverage of 0.5 holds (section 6.3, R21).",
+        R12_UNSIGNED)(restated_passport)
+
+
+@fixture("valid/restated-criterion-kept-later.json",
+         "Version 2 restates AC-2 of version 1; version 3 keeps the wording of version 2 without "
+         "restates and changes AC-1. Evidence for version 1 carries over in two steps, a "
+         "restatement and an equal digest, to version 3, which the passport lists.",
+         R12_UNSIGNED)
+def _() -> Doc:
+    doc = restated_passport()
+    records(doc).append(intent(3, ac2=AC2_REWORDED, ac1=AC1 + " and confirmed by e-mail",
+                               created_at="2026-10-19T11:00:00Z"))
+    records(doc).append(approval("DEC-79", 3, decided_at="2026-10-19T12:00:00Z"))
+    return seal(list_version(doc, 3))
+
+
+@fixture("valid/passport-other-method.json",
+         "The passport declares a coverage under a method URI of its producer. Only values under "
+         "the URI of Appendix D are compared (R21).",
+         R12_UNSIGNED)
+def _() -> Doc:
+    doc = passport()
+    doc["predicate"]["assessments"] = [
+        {"name": "intentCoverage", "value": 0.9, "method": f"{NS}/methods/coverage"}]
+    return doc
+
+
+def unscoped_passport() -> Doc:
+    """All three criteria in scope: coverage 1/3, weighted 3/8."""
+    doc = passport()
+    del doc["predicate"]["scope"]
+    return doc
+
+
+@fixture("valid/passport-coverage-two-decimals.json",
+         "Declared values with two decimal places: 0.33 for a third and 0.38 for 3/8. They "
+         "differ from the computed values by at most half a unit of the last place (R21).",
+         R12_UNSIGNED)
+def _() -> Doc:
+    doc = redeclare(unscoped_passport(), 0.33)
+    return declare(doc, 0.38, "intentCoverageWeighted")
+
+
+@fixture("valid/passport-coverage-halfway.json",
+         "The weighted coverage is 0.375, halfway between 0.37 and 0.38. Appendix D fixes no "
+         "rounding of ties, so the declared 0.37 agrees as well (R21).",
+         R12_UNSIGNED)
+def _() -> Doc:
+    return redeclare(unscoped_passport(), 0.37, "intentCoverageWeighted")
+
+
+MAIL_INTENT = ref("intents", "INT-150")
+
+
+def two_intents(first: float) -> Doc:
+    """A passport for two intents, with the coverage of both and of each: 0.5 and 1.0."""
+    doc = passport()
+    mail = record(
+        "intent", MAIL_INTENT, "2026-10-14T09:30:00Z", version=1,
+        title="Customers get a confirmation of an address change", status="approved",
+        producedBy=REQ_AGENT, models=[MODEL_A], risk="low",
+        criteria=[{"key": "AC-1", "notation": "text", "kind": "functional",
+                   "statement": "The confirmation names the new address"}])
+    approved = {**approval("DEC-76", 1), "subject": f"{MAIL_INTENT}@1"}
+    proof = {**evidence(ref("evidence", "EV-9023"), "AC-1", "2026-10-20T14:33:58Z"),
+             "criterion": f"{MAIL_INTENT}@1#AC-1"}
+    records(doc).extend([mail, approved, proof])
+    get(doc, TEST)["context"].append(f"{MAIL_INTENT}@1")
+    doc["predicate"]["intents"].append(f"{MAIL_INTENT}@1")
+    doc["predicate"]["scope"].append(f"{MAIL_INTENT}@1#AC-1")
+    redeclare(doc, 0.6667)
+    declare(doc, first, subject=intent_ref("INT-142", 1))
+    declare(doc, 1.0, subject=f"{MAIL_INTENT}@1")
+    return seal(doc)
+
+
+fixture("valid/passport-coverage-per-intent.json",
+        "A passport for two intents declares the coverage of both together and, with subject, of "
+        "each intent on its own (Appendix D).",
+        R12_UNSIGNED)(lambda: two_intents(0.5))
+
+
+def measured_passport(window: str) -> Doc:
+    """All criteria in scope; evidence for NFR-1 with a measure over this window."""
+    doc = unscoped_passport()
+    nfr = get(doc, intent_ref("INT-142", 1))["criteria"][2]
+    nfr["target"] = {"metric": "responseTime", "statistic": "p95", "operator": "lte",
+                     "value": 500, "unit": "ms", "window": "PT10M"}
+    records(doc).append(evidence(
+        ref("evidence", "EV-9022"), "NFR-1", "2026-10-20T14:45:58Z",
+        measures=[{"name": "responseTime", "value": 420, "unit": "ms", "statistic": "p95",
+                   "window": window}]))
+    return seal(redeclare(doc, 0.6667))
+
+
+fixture("valid/passport-coverage-target.json",
+        "The evidence for NFR-1 states the statistic of the target and a longer window, so the "
+        "criterion is covered: two of three (Appendix D).",
+        R12_UNSIGNED)(lambda: measured_passport("PT15M"))
+
+
+@fixture("valid/passport-two-release-decisions.json",
+         "Two release decisions cover the subject: an earlier one on a build that contains the "
+         "released one, and a later one on the released build itself. The later one names the "
+         "release subject of Appendix D, so the evidence for its inputs counts.",
+         R12_UNSIGNED)
+def _() -> Doc:
+    doc = passport()
+    at = records(doc).index(get(doc, BUILD))
+    records(doc)[at:at] = [
+        {**part_build(WEB_BUILD, "portal-suite"), "createdAt": "2026-10-20T16:20:00Z",
+         "inputs": [BUILD]},
+        {**get(doc, RELEASE), "id": ref("decisions", "DEC-83"), "subject": WEB_BUILD,
+         "createdAt": "2026-10-20T17:00:00Z", "decidedAt": "2026-10-20T17:00:00Z",
+         "subjectDigest": content_digest(WEB_BUILD)},
+    ]
+    return doc
+
+
 @fixture("valid/human-with-model.json",
          "The test was written by a person who used a model and lists it. A human or a tool MAY "
          "list models; only an agent must (R19).",
@@ -677,7 +869,7 @@ def _() -> Doc:
     return seal(doc)
 
 
-AUTONOMY = "https://openintentschema.io/profiles/autonomy/v0.1"
+AUTONOMY = "https://openintentschema.io/profiles/autonomy/v0.2"
 
 
 def graded_agent() -> Doc:
@@ -703,9 +895,9 @@ def _() -> Doc:
 
 
 @fixture("invalid/schema/wrong-ois-version.json",
-         "ois is \"0.1\", an earlier version (section 7).", SCHEMA_FAIL)
+         "ois is \"0.2\", an earlier version (section 7).", SCHEMA_FAIL)
 def _() -> Doc:
-    return {**finding("FND-18"), "ois": "0.1"}
+    return {**finding("FND-18"), "ois": "0.2"}
 
 
 @fixture("invalid/schema/id-with-version.json",
@@ -735,7 +927,7 @@ def _() -> Doc:
 
 @fixture("invalid/schema/actor-with-autonomy-level.json",
          "An agent with autonomyLevel, which the core no longer defines: the level is an "
-         "extension of the profile autonomy/v0.1.", SCHEMA_FAIL)
+         "extension of the profile autonomy/v0.2.", SCHEMA_FAIL)
 def _() -> Doc:
     return {**copy.deepcopy(get(base_bundle(), DEV_AGENT)), "autonomyLevel": 2}
 
@@ -846,6 +1038,20 @@ def _() -> Doc:
     merge = copy.deepcopy(get(delegated_merge(), MERGE))
     merge["grants"] = {"gates": ["merge"]}
     return merge
+
+
+@fixture("invalid/schema/delegation-revocation-without-rationale.json",
+         "A delegation withdrawn without rationale (section 4.6).", SCHEMA_FAIL)
+def _() -> Doc:
+    revocation = get(revoked_delegation("2026-10-19T12:00:00Z"), REVOCATION)
+    del revocation["rationale"]
+    return revocation
+
+
+@fixture("invalid/schema/delegation-revocation-with-authority.json",
+         "A delegation-revocation that rests on a delegation itself (section 4.6).", SCHEMA_FAIL)
+def _() -> Doc:
+    return get(revoked_delegation("2026-10-19T12:00:00Z", authority=DELEGATION), REVOCATION)
 
 
 def with_target(**conditions: str) -> Doc:
@@ -1101,11 +1307,25 @@ def _() -> Doc:
 
 
 @fixture("invalid/R10/passport-missing-record.json",
-         "The release decision lists evidence that the passport does not carry.",
+         "The release decision lists evidence that the passport does not carry. The passport "
+         "declares no coverage.",
          violation("R10"), R12_UNSIGNED)
 def _() -> Doc:
     doc = passport()
     remove(doc, EVIDENCE)
+    del doc["predicate"]["assessments"]
+    return doc
+
+
+@fixture("invalid/R10/assessment-subject-unresolved.json",
+         "A value the release decision considered names an intent version as its subject that the "
+         "passport does not carry.",
+         violation("R10"), R12_UNSIGNED)
+def _() -> Doc:
+    doc = passport()
+    get(doc, RELEASE)["assessments"] = [
+        {"name": "riskScore", "value": 0.2, "method": f"{NS}/methods/risk-score",
+         "subject": intent_ref("INT-142", 9)}]
     return doc
 
 
@@ -1179,7 +1399,7 @@ def _() -> Doc:
          "evidence, so the finding is not resolved (R14) and stays open.",
          ("R13", "warning"), R12_UNSIGNED)
 def _() -> Doc:
-    return resolved_finding(passport(), CI)
+    return resolved_finding(redeclare(passport(), 1.0), CI)
 
 
 # R14 --------------------------------------------------------------------------------------
@@ -1405,6 +1625,26 @@ delegation_case(
     ("R18", "info"))
 
 
+fixture("invalid/R18/decided-after-revocation.json",
+        "The delegation was withdrawn at 09:30; the merge was decided under it at 09:42.",
+        violation("R18"), R12_UNSIGNED)(lambda: revoked_delegation("2026-10-19T09:30:00Z"))
+
+fixture("invalid/R18/decided-at-revocation.json",
+        "The merge was decided at the moment the delegation was withdrawn, from which on it no "
+        "longer holds.",
+        violation("R18"), R12_UNSIGNED)(lambda: revoked_delegation("2026-10-19T09:42:00Z"))
+
+fixture("invalid/R18/revocation-of-another-decision.json",
+        "A delegation-revocation whose subject is the merge decision, not a delegation.",
+        violation("R18"), R12_UNSIGNED)(
+    lambda: revoked_delegation("2026-10-19T12:00:00Z", subject=MERGE))
+
+fixture("invalid/R18/revocation-by-agent.json",
+        "An agent withdraws the delegation; R18 says the withdrawing actor SHOULD be human.",
+        ("R18", "info"), R12_UNSIGNED)(
+    lambda: revoked_delegation("2026-10-19T12:00:00Z", decidedBy=REQ_AGENT, models=[MODEL_A]))
+
+
 # R19 ---------------------------------------------------------------------------------------
 
 
@@ -1434,6 +1674,150 @@ def _() -> Doc:
     records(doc).append(record(
         "decision", ref("decisions", "DEC-80"), "2026-10-19T12:00:00Z", gate="merge",
         subject=CODE, outcome="passed", decidedBy=QE_AGENT, decidedAt="2026-10-19T12:00:00Z",
+    ))
+    return doc
+
+
+# R20 ---------------------------------------------------------------------------------------
+
+
+@fixture("invalid/R20/restates-another-key.json",
+         "AC-2 of version 2 restates AC-1 of version 1.", violation("R20"), R12_UNSIGNED)
+def _() -> Doc:
+    return add_version_2(base_bundle(), ac2=AC2_REWORDED,
+                         restates={"AC-2": intent_ref("INT-142", 1, "AC-1")})
+
+
+@fixture("invalid/R20/restates-a-later-version.json",
+         "AC-2 of version 1 restates AC-2 of version 2.", violation("R20"), R12_UNSIGNED)
+def _() -> Doc:
+    doc = add_version_2(base_bundle(), ac2=AC2_REWORDED)
+    first = get(doc, intent_ref("INT-142", 1))
+    first["criteria"][1]["restates"] = intent_ref("INT-142", 2, "AC-2")
+    return seal(doc)
+
+
+@fixture("invalid/R20/restates-another-intent.json",
+         "AC-2 of version 2 restates the criterion with the same key of another intent.",
+         violation("R20"), R12_UNSIGNED)
+def _() -> Doc:
+    doc = base_bundle()
+    records(doc).append(record(
+        "intent", ref("intents", "INT-143"), "2026-10-14T09:30:00Z", version=1,
+        title="Brokers change the address of a customer", status="draft",
+        producedBy=REQ_AGENT, models=[MODEL_A],
+        criteria=[{"key": "AC-2", "statement": AC2, "notation": "ears", "kind": "functional"}]))
+    return add_version_2(doc, ac2=AC2_REWORDED,
+                         restates={"AC-2": intent_ref("INT-143", 1, "AC-2")})
+
+
+@fixture("invalid/R20/restates-with-another-target.json",
+         "NFR-1 of version 2 restates that of version 1 and raises the limit from 500 to 800 "
+         "milliseconds. A target is data, not wording.",
+         violation("R20"), R12_UNSIGNED)
+def _() -> Doc:
+    doc = add_version_2(base_bundle(), ac2=AC2,
+                        restates={"NFR-1": intent_ref("INT-142", 1, "NFR-1")})
+    get(doc, intent_ref("INT-142", 2))["criteria"][2]["target"]["value"] = 800
+    return seal(doc)
+
+
+def restated_with_another_kind(doc: Doc) -> Doc:
+    add_version_2(doc, ac2=AC2_REWORDED, restates={"AC-2": intent_ref("INT-142", 1, "AC-2")})
+    get(doc, intent_ref("INT-142", 2))["criteria"][1]["kind"] = "non-functional"
+    return seal(doc)
+
+
+fixture("invalid/R20/restates-with-another-kind.json",
+        "AC-2 of version 2 restates that of version 1, but is non-functional and no longer "
+        "functional.",
+        violation("R20"), R12_UNSIGNED)(lambda: restated_with_another_kind(base_bundle()))
+
+
+@fixture("invalid/R20/restates-an-equal-criterion.json",
+         "AC-1 is the same in both versions, digest included, so restates says nothing; R20 says "
+         "it SHOULD NOT be there.",
+         ("R20", "info"), R12_UNSIGNED)
+def _() -> Doc:
+    return add_version_2(base_bundle(), restates={"AC-1": intent_ref("INT-142", 1, "AC-1")})
+
+
+# R21 ---------------------------------------------------------------------------------------
+
+
+def declared_case(path: str, description: str, build: Callable[[], Doc], *expect: Expect) -> None:
+    fixture(f"invalid/R21/{path}.json", description,
+            violation("R21"), *expect, R12_UNSIGNED)(build)
+
+
+declared_case(
+    "declared-coverage-too-high",
+    "The passport declares an intent coverage of 1.0; one of its two criteria has evidence.",
+    lambda: redeclare(passport(), 1.0))
+
+declared_case(
+    "one-decimal-for-a-third",
+    "The passport declares 0.3 for a coverage of one third. A declared value counts as having "
+    "two decimal places at least, and 0.30 is not a third.",
+    lambda: redeclare(unscoped_passport(), 0.3))
+
+declared_case(
+    "value-is-not-a-number",
+    "The declared coverage is the string 0.5, not a number.",
+    lambda: redeclare(passport(), "0.5"))
+
+declared_case(
+    "unknown-name-under-the-method",
+    "The passport declares a value under the URI of Appendix D with a name that the method does "
+    "not define.",
+    lambda: declare(passport(), 0.5, "intentCoverageFunctional"))
+
+declared_case(
+    "intent-coverage-too-high",
+    "The coverage of both intents together is declared correctly, that of the first is declared "
+    "as 1.0 and is 0.5.",
+    lambda: two_intents(1.0))
+
+declared_case(
+    "subject-not-listed",
+    "A declared value names version 2 as its subject, a draft that the passport carries but does "
+    "not list in intents.",
+    lambda: declare(add_version_2(passport(), status="draft"), 0.5,
+                    subject=intent_ref("INT-142", 2)))
+
+declared_case(
+    "no-criterion-in-scope",
+    "The scope is empty, so the method gives no value, but the passport declares one.",
+    lambda: (doc := passport(), doc["predicate"].update(scope=[]))[0])
+
+declared_case(
+    "stale-evidence-counted",
+    "The passport lists version 2, which rewords AC-2 without restates. The evidence for version "
+    "1 is stale, but the declared coverage counts it.",
+    lambda: list_version(add_version_2(passport(), ac2=AC2_REWORDED), 2))
+
+declared_case(
+    "broken-restatement-counted",
+    "The declared coverage counts evidence for version 1 through a restates that breaks R20 and "
+    "therefore carries nothing over.",
+    lambda: list_version(restated_with_another_kind(passport()), 2), violation("R20"))
+
+declared_case(
+    "target-condition-not-met",
+    "The declared coverage counts evidence for NFR-1 measured over 5 minutes; the target asks "
+    "for a window of 10.",
+    lambda: measured_passport("PT5M"))
+
+
+@fixture("invalid/R21/revoked-evidence-counted.json",
+         "The only evidence was withdrawn (R11), but the declared coverage counts it.",
+         violation("R21"), R12_UNSIGNED)
+def _() -> Doc:
+    doc = passport()
+    records(doc).append(record(
+        "decision", ref("decisions", "DEC-95"), "2026-10-21T08:50:00Z",
+        gate="evidence-revocation", subject=EVIDENCE, outcome="rejected", decidedBy=PO,
+        decidedAt="2026-10-21T08:50:00Z", rationale="Flaky test: the run used a stale cache",
     ))
     return doc
 
@@ -1522,6 +1906,37 @@ fixture("valid/signed-by-untrusted-key.json",
     lambda: envelope(with_key_ids(base_bundle()), "untrusted-recorder"))
 
 
+def attested_passport() -> Doc:
+    """The passport, which also declares its attested coverage; the agent runtime recorded the
+    contexts."""
+    return with_key_ids(declare(passport(), 0.5, "intentCoverageAttested"))
+
+
+fixture("valid/signed-passport-attested.json",
+        "A signed passport that declares its attested coverage. The agent runtime recorded the "
+        "contexts and signed, and every signature verifies, so the value is compared (R21).")(
+    lambda: envelope(attested_passport(), "passport-issuer", "agent-runtime"))
+
+R21_NOT_CHECKED: Expect = ("R21", "info")
+
+fixture("valid/unsigned-passport-attested.json",
+        "The same passport without its envelope. Which contexts are attested cannot be told, so "
+        "the attested coverage is reported as not checked and the passport conforms (R21).",
+        R21_NOT_CHECKED, R12_UNSIGNED)(attested_passport)
+
+fixture("valid/signed-passport-attested-untrusted-key.json",
+        "The same passport with a further signature under a key the verifier does not trust. Not "
+        "every signature is verified, so the attested coverage is reported as not checked (R21).",
+        SIGNATURE_UNVERIFIED, R21_NOT_CHECKED)(
+    lambda: envelope(attested_passport(), "agent-runtime", "untrusted-recorder"))
+
+fixture("invalid/R21/attested-coverage-without-recorder.json",
+        "The passport declares an attested coverage of 0.5, but only the issuer signed. The one "
+        "signature verifies, so the value is compared: no context is attested, and it is 0.",
+        violation("R21"), R12_UNSIGNED)(
+    lambda: envelope(attested_passport(), "passport-issuer"))
+
+
 @fixture("invalid/signature/tampered-payload.json",
          "The payload was changed after the agent runtime signed it: the signature does not "
          "verify, and the envelope counts as unsigned.",
@@ -1548,7 +1963,7 @@ fixture("invalid/signature/no-signature.json",
 
 # profile: regulated industries -------------------------------------------------------------
 
-REGULATED = "https://openintentschema.io/profiles/regulated/v0.2"
+REGULATED = "https://openintentschema.io/profiles/regulated/v0.3"
 P = "regulated/P"
 
 
@@ -1653,6 +2068,228 @@ if recorded_is_current():
         return bundle
 
 
+# --- the reference method (Appendix D) ---------------------------------------------------
+
+COVERAGE_NAMES = ("intentCoverage", "intentCoverageAttested", "intentCoverageWeighted",
+                  "intentCoverageDiverse")
+WEIGHTS = {"high": 3, "medium": 2, "low": 1}
+WINDOW = re.compile(r"P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?")
+
+Identity = tuple[str, ...]  # (key id,) or (issuer, subject)
+
+
+def verified(doc: Doc) -> tuple[set[Identity], bool]:
+    """Who signed the document as the trusted keys and roots show, and whether it is signed and
+    every signature is verified."""
+    if "dsseEnvelope" in doc:
+        intact = payload(doc) == keyless_passport()
+        return ({(GITHUB_ACTIONS, RECORDING_WORKFLOW)}, True) if intact else (set(), False)
+    if "payloadType" not in doc:
+        return set(), False
+    trusted = {keyid(name): test_key(name).public_key() for name in TRUSTED_KEYS}
+    body, signers, complete = base64.b64decode(doc["payload"]), set(), bool(doc["signatures"])
+    for signature in doc["signatures"]:
+        key = trusted.get(signature["keyid"])
+        if key is None:
+            complete = False
+            continue
+        try:
+            key.verify(base64.b64decode(signature["sig"]), pae(doc["payloadType"], body))
+        except InvalidSignature:
+            return set(), False
+        signers.add((signature["keyid"],))
+    return signers, complete
+
+
+def criterion_at(doc: Doc, intent_id: str, version: int, key: str) -> Doc | None:
+    found = find(doc, f"{intent_id}@{version}")
+    return next((c for c in found["criteria"] if c["key"] == key), None) if found else None
+
+
+def restated_version(doc: Doc, intent_id: str, version: int, criterion: Doc) -> int | None:
+    """The earlier version whose criterion this one restates, if it meets R20."""
+    base, _, rest = criterion.get("restates", "").partition("@")
+    number, _, key = rest.partition("#")
+    if base != intent_id or key != criterion["key"] or int(number) >= version:
+        return None
+    earlier = criterion_at(doc, intent_id, int(number), key)
+    kept = earlier is not None and all(earlier.get(k) == criterion.get(k) for k in ("kind", "target"))
+    return int(number) if kept else None
+
+
+def carries_over(doc: Doc, intent_id: str, key: str, earlier: int, later: int) -> bool:
+    """Section 6.3: by equal digests or restatements, in any number of steps."""
+    first = criterion_at(doc, intent_id, earlier, key)
+    if earlier == later or first is None:
+        return earlier == later
+    reached = {earlier: criterion_digest(first)}
+    for version in range(earlier + 1, later + 1):
+        criterion = criterion_at(doc, intent_id, version, key)
+        if criterion is None:
+            continue
+        digest = criterion_digest(criterion)
+        if (digest in reached.values()
+                or restated_version(doc, intent_id, version, criterion) in reached):
+            reached[version] = digest
+    return later in reached
+
+
+def seconds(window: str) -> int:
+    match = WINDOW.fullmatch(window)
+    assert match is not None, window
+    weeks, days, hours, minutes, secs = (int(part or 0) for part in match.groups())
+    return (((weeks * 7 + days) * 24 + hours) * 60 + minutes) * 60 + secs
+
+
+def meets(target: Doc, ev: Doc) -> bool:
+    """Whether a measure of the evidence satisfies the target and its conditions."""
+    compare = {"lt": lambda a, b: a < b, "lte": lambda a, b: a <= b, "gt": lambda a, b: a > b,
+               "gte": lambda a, b: a >= b, "eq": lambda a, b: a == b}[target["operator"]]
+    if "environment" in target and ev.get("environment") != target["environment"]:
+        return False
+    return any(
+        m["name"] == target["metric"]
+        and type(m["value"]) in (int, float)
+        and compare(m["value"], target["value"])
+        and ("statistic" not in target or m.get("statistic") == target["statistic"])
+        and ("window" not in target
+             or ("window" in m and seconds(m["window"]) >= seconds(target["window"])))
+        for m in ev.get("measures", [])
+    )
+
+
+def release_subject(statement: Doc) -> Doc | None:
+    """The build of the latest release decision that satisfies R16."""
+    def matches(a: Doc, b: Doc) -> bool:
+        return any(a[k] == b[k] for k in a.keys() & b.keys())
+
+    found = []
+    for decision in records(statement):
+        if (decision["type"], decision.get("gate")) != ("decision", "release") or \
+                decision["outcome"] not in ("approved", "passed"):
+            continue
+        build = find(statement, decision["subject"])
+        if build is None or build.get("kind") != "build":
+            continue
+        parts = [build, *filter(None, (find(statement, r) for r in build.get("inputs", [])))]
+        if all(any(matches(s["digest"], part["digest"]) for part in parts)
+               for s in statement["subject"]):
+            found.append((decision["decidedAt"], build))
+    return max(found, key=lambda item: item[0])[1] if found else None
+
+
+def is_attested(doc: Doc, test: Doc, signers: set[Identity]) -> bool:
+    """R12, for a test that has a context."""
+    recorder = test.get("contextRecordedBy", "")
+    if not recorder or recorder.partition("@")[0] == test["producedBy"].partition("@")[0]:
+        return False
+    identity = (find(doc, recorder) or {}).get("identity", {})
+    return bool({(identity.get("keyId"),), (identity.get("issuer"), identity.get("subject"))}
+                & signers)
+
+
+def is_diverse(doc: Doc, test: Doc, subject: Doc) -> bool:
+    def models(artifact: Doc) -> set[tuple[str, str]]:
+        found = (get(doc, r) for r in artifact.get("models", []))
+        return {(m["operator"], m["name"]) for m in found}
+
+    a, b = models(test), models(subject)
+    if a and b:
+        return not a & b
+    return any(not listed and get(doc, artifact["producedBy"])["kind"] == "human"
+               for artifact, listed in ((test, a), (subject, b)))
+
+
+def coverage(statement: Doc, signers: set[Identity], only: str | None = None
+             ) -> dict[str, Fraction] | None:
+    """The four values for the listed intents, or for the version `only`; None without a release
+    subject or a criterion in scope."""
+    release, predicate = release_subject(statement), statement["predicate"]
+    if release is None:
+        return None
+    revoked = {r["subject"] for r in records(statement)
+               if r["type"] == "decision" and r["gate"] == "evidence-revocation"}
+    weight = {name: 0 for name in COVERAGE_NAMES}
+    total = dict(weight)
+    for listed in predicate["intents"]:
+        intent_id, _, version = listed.partition("@")
+        for criterion in get(statement, listed)["criteria"]:
+            key = criterion["key"]
+            if only not in (None, listed) or \
+                    f"{listed}#{key}" not in predicate.get("scope", [f"{listed}#{key}"]):
+                continue
+            counted = []
+            for ev in (r for r in records(statement) if r["type"] == "evidence"):
+                base, _, rest = ev["criterion"].partition("@")
+                number, _, ev_key = rest.partition("#")
+                subject = find(statement, ev["subject"]) if "subject" in ev else None
+                if ((base, ev_key) == (intent_id, key)
+                        and carries_over(statement, intent_id, key, int(number), int(version))
+                        and (ev["result"], ev["derivedFrom"]) == ("pass", "intent")
+                        and subject is not None
+                        and subject["id"] in (release["id"], *release.get("inputs", []))
+                        and ev["id"] not in revoked
+                        and ev["observedAt"] > subject["createdAt"]
+                        and ("target" not in criterion or meets(criterion["target"], ev))):
+                    counted.append((get(statement, ev["test"]), subject))
+            covered = {
+                "intentCoverage": bool(counted),
+                "intentCoverageAttested": any(is_attested(statement, t, signers) for t, _ in counted),
+                "intentCoverageWeighted": bool(counted),
+                "intentCoverageDiverse": any(is_diverse(statement, t, s) for t, s in counted),
+            }
+            for name in COVERAGE_NAMES:
+                unit = (WEIGHTS.get(criterion.get("criticality", ""), 1)
+                        if name == "intentCoverageWeighted" else 1)
+                total[name] += unit
+                weight[name] += unit if covered[name] else 0
+    if not total["intentCoverage"]:
+        return None
+    return {name: Fraction(weight[name], total[name]) for name in COVERAGE_NAMES}
+
+
+def agrees(declared: Any, computed: Fraction | None) -> bool:
+    """At most half a unit of the last decimal place declared, two places at least, four at most."""
+    if computed is None or type(declared) not in (int, float):
+        return False
+    written = Decimal(str(declared)).normalize()
+    places = max(2, min(4, -int(written.as_tuple().exponent)))
+    return abs(Fraction(written) - computed) <= Fraction(1, 2 * 10**places)
+
+
+def declared_coverage(doc: Doc) -> set[Expect]:
+    """What a validator reports under R21."""
+    statement, (signers, complete) = payload(doc), verified(doc)
+    predicate, reports = statement["predicate"], set()
+    if release_subject(statement) is None:
+        return reports
+    for entry in predicate.get("assessments", []):
+        if entry.get("method") != METHOD:
+            continue
+        name, only = entry["name"], entry.get("subject")
+        if name not in COVERAGE_NAMES or only not in (None, *predicate["intents"]):
+            reports.add(("R21", "violation"))
+        elif name == "intentCoverageAttested" and not complete:
+            reports.add(("R21", "info"))
+        elif not agrees(entry["value"], (coverage(statement, signers, only) or {}).get(name)):
+            reports.add(("R21", "violation"))
+    return reports
+
+
+def manifest_coverage(doc: Doc) -> list[Doc]:
+    """The values of the method for a passport, and for each intent if it lists several."""
+    statement, signers = payload(doc), verified(doc)[0]
+    if statement.get("_type") != STATEMENT_TYPE or not statement["predicate"]["intents"]:
+        return []
+    listed = statement["predicate"]["intents"]
+    values = []
+    for only in (None, *(listed if len(listed) > 1 else ())):
+        for name, value in (coverage(statement, signers, only) or {}).items():
+            values.append({"name": name, "value": float(round(value, 4)),
+                           **({"subject": only} if only else {})})
+    return values
+
+
 # --- output and checks -------------------------------------------------------------------
 
 
@@ -1663,7 +2300,8 @@ def render(doc: Doc) -> str:
 def manifest() -> str:
     entries = [
         {"path": f.path, "description": f.description,
-         "expect": [{"rule": rule, "level": level} for rule, level in f.expect]}
+         "expect": [{"rule": rule, "level": level} for rule, level in f.expect],
+         **({"coverage": values} if (values := manifest_coverage(f.build())) else {})}
         for f in FIXTURES
     ]
     keys = [f"keys/{name}.pub" for name in TRUSTED_KEYS]
@@ -1718,6 +2356,10 @@ def check(files: dict[Path, str]) -> list[str]:
             problems.append(f"{f.path}: expected a schema violation, found none")
         if not f.path.startswith("invalid/schema/") and errors:
             problems.append(f"{f.path}: schema violation: {errors[0]}")
+        if payload(f.build()).get("_type") == STATEMENT_TYPE and not errors:
+            expected = {e for e in f.expect if e[0] == "R21"}
+            if (found := declared_coverage(f.build())) != expected:
+                problems.append(f"{f.path}: R21 tagged {sorted(expected)}, computed {sorted(found)}")
     return problems
 
 

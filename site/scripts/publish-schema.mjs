@@ -1,4 +1,4 @@
-// Publish the JSON Schema at the path its $id names (/schema/v0.2/, ...); a $id outside
+// Publish the JSON Schema at the path its $id names (/schema/v0.3/, ...); a $id outside
 // openintentschema.io is not published. Earlier versions are frozen copies in public/schema/.
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 
