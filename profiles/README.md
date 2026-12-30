@@ -29,9 +29,9 @@ satisfy it.
 
 ## Checking a profile
 
-The reference tools check the profiles for the version of OIS they follow, `regulated/v0.2` and
-`autonomy/v0.1` for OIS 0.2: `ois validate` applies a profile when a record lists its URI, or with
-`--profile regulated/v0.2`. The conformance fixtures test each rule of the current versions
+The reference tools check the profiles for the version of OIS they follow, `regulated/v0.3` and
+`autonomy/v0.2` for OIS 0.3: `ois validate` applies a profile when a record lists its URI, or with
+`--profile regulated/v0.3`. The conformance fixtures test each rule of the current versions
 (`fixtures/invalid/regulated/`, `fixtures/invalid/autonomy/`).
 
 ## Registering a profile

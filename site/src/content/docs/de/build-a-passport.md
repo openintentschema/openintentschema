@@ -55,8 +55,9 @@ ois passport build .ois/ --release-name billing --release-version 2026.10.4 \
   ein Konsument das Artefakt, das er erhalten hat. Ein Release aus mehreren Teilen führt jeden
   davon auf ([unten](#ein-release-aus-mehreren-teilen)).
 - **Abdeckung:** Der Passport meldet in `assessments` die Intent-Abdeckung nach der
-  [Referenzmethode](/de/methods/basic-intent-coverage/v0.2/). Lass sie mit `--no-coverage` weg, wenn
-  du deine eigene Methode meldest.
+  [Referenzmethode](/de/methods/basic-intent-coverage/v0.3/). Mit `--per-intent` meldet er sie
+  zusätzlich für jedes aufgeführte Intent einzeln. Lass sie mit `--no-coverage` weg, wenn du deine
+  eigene Methode meldest.
 
 `ois passport` validiert den Passport, bevor es ihn schreibt. Würde er eine Regel verletzen, nennt es
 die Regel und schreibt nichts. Warnungen, etwa zu selbst deklarierten Kontexten (R12) oder offenen
@@ -120,9 +121,20 @@ intentCoverageDiverse 0.5
 
 `ois coverage` zeigt pro Kriterium, welche Evidence zählt und warum der Rest nicht zählt. Evidence
 für ein Kriterium mit Ziel zählt nur, wenn sie das Ziel unter dessen Bedingungen erfüllt
-([Nicht funktionale Kriterien messen](/de/measure/#4-die-bedingungen-eines-ziels-angeben)). Es endet mit
-Exit-Code 1, wenn ein deklarierter Wert vom berechneten abweicht. Bevor der Passport existiert, zeigt
+([Nicht funktionale Kriterien messen](/de/measure/#4-die-bedingungen-eines-ziels-angeben)). Bevor der Passport existiert, zeigt
 `ois coverage .ois/ --build "$BUILD"`, was noch fehlt.
+
+Beide Befehle vergleichen die deklarierten Werte mit den berechneten (Regel R21) und enden mit
+Exit-Code 1, wenn einer nicht übereinstimmt. Hätte das Beispiel 0.9 deklariert:
+
+```
+passport.json: violation [R21] $.predicate.assessments[0].value: declared intentCoverage 0.9, computed 0.5
+```
+
+Ein deklarierter Wert stimmt überein, wenn er höchstens eine halbe Einheit seiner letzten
+Nachkommastelle abweicht, wobei mindestens zwei Stellen zählen: Für ein Drittel stimmen 0.33 und
+0.3333, 0.3 nicht. `intentCoverageAttested` wird nur in einem Passport verglichen, dessen Signaturen
+alle verifiziert sind; sonst meldet der Validator als Info, dass er den Wert nicht geprüft hat.
 
 `--format markdown` schreibt dasselbe als Tabellen, für die Zusammenfassung eines CI-Jobs oder
 einen Kommentar im Pull Request. Auf GitHub:

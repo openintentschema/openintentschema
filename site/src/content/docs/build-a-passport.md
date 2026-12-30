@@ -55,8 +55,9 @@ ois passport build .ois/ --release-name billing --release-version 2026.10.4 \
   consumer compares with the artifact they received. A release of several parts lists each of
   them ([below](#a-release-of-several-parts)).
 - **Coverage:** the passport reports intent coverage by the
-  [reference method](/methods/basic-intent-coverage/v0.2/) in `assessments`. Leave it out with
-  `--no-coverage` if you report your own method.
+  [reference method](/methods/basic-intent-coverage/v0.3/) in `assessments`, with `--per-intent`
+  also for each listed intent on its own. Leave it out with `--no-coverage` if you report your own
+  method.
 
 `ois passport` validates the passport before writing it. If it would break a rule, it names the
 rule and writes nothing. Warnings, such as self-declared contexts (R12) or open high findings
@@ -119,9 +120,20 @@ intentCoverageDiverse 0.5
 
 `ois coverage` shows per criterion which evidence counts and why the rest does not. Evidence for
 a criterion with a target counts only when it meets the target under its conditions
-([Measure non-functional criteria](/measure/#4-state-the-conditions-of-a-target)). It exits with
-1 if a declared value differs from the computed one. Before the passport exists,
+([Measure non-functional criteria](/measure/#4-state-the-conditions-of-a-target)). Before the passport exists,
 `ois coverage .ois/ --build "$BUILD"` shows what is still missing.
+
+Both commands compare the declared values with the computed ones (rule R21) and exit with 1 if one
+does not agree. Had the example declared 0.9:
+
+```
+passport.json: violation [R21] $.predicate.assessments[0].value: declared intentCoverage 0.9, computed 0.5
+```
+
+A declared value agrees if it is within half a unit of its last decimal place, counted as two
+places at least: for one third, 0.33 and 0.3333 agree, 0.3 does not. `intentCoverageAttested` is
+compared only in a passport whose signatures are all verified; otherwise the validator reports as
+info that it did not check the value.
 
 `--format markdown` writes the same as tables, for a CI job summary or a pull request comment.
 On GitHub:

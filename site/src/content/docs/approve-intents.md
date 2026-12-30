@@ -41,7 +41,7 @@ criteria:
 
 - **`id`** is a URI under your namespace; the same id holds every version of the intent.
 - **`risk`** (`low`, `medium`, `high` or `critical`) says how much is at stake; the profile
-  [`regulated/v0.2`](/profiles/regulated/v0.2/) requires it.
+  [`regulated/v0.3`](/profiles/regulated/v0.3/) requires it.
 - **`key`** names a criterion for good: it stays the same across versions. An optional
   **`criticality`** (`low`, `medium` or `high`) weights the criterion in the weighted coverage.
 - **`notation`** is `gherkin`, `ears` or `text`; **`kind`** is `functional` or `non-functional`. A
@@ -93,9 +93,34 @@ AC-1: unchanged, evidence carries over
 AC-2: changed, evidence is stale
 ```
 
-Evidence for version 1 counts for version 2 only where the criterion is unchanged (section 6.3).
-Changing `criticality` does not make evidence stale, and neither does reformatting a statement:
-line ends, spaces at the end of a line and empty lines around it do not count (section 6.4). Approve version 2 the same way as version 1.
+Evidence for version 1 counts for version 2 only where the criterion is unchanged or restated
+(section 6.3). Changing `criticality` does not make evidence stale, and neither does reformatting a statement:
+line ends, spaces at the end of a line and empty lines around it do not count (section 6.4).
+
+If a new version only words a criterion differently, for example to fix a typo or rename a term, say
+so with `restates`, which names the criterion in the earlier version:
+
+```yaml
+  - key: AC-2
+    restates: https://ois.acme.example/intents/INT-7@1#AC-2
+    notation: ears
+    kind: functional
+    statement: WHEN an invoice amount is below zero, THE billing service SHALL reject the invoice
+```
+
+`ois intent compare` then shows that its evidence stays valid:
+
+```
+AC-1: unchanged, evidence carries over
+AC-2: restated, evidence carries over
+```
+
+`restates` is a claim that the meaning is the same, and whoever approves version 2 approves the
+claim with it. It is for wording only: `kind` and `target` must stay the same (rule R20), and
+`ois intent approve` refuses the intent otherwise. A team that wants every reworded criterion
+tested again leaves it out.
+
+Approve version 2 the same way as version 1.
 
 ## 4. Derive tests from the criteria
 

@@ -42,7 +42,7 @@ next command can use it.
   What an agent produces or decides names the models it ran on, so a change of model needs no
   new version of the agent.
 - **`--autonomy-level`** (0 to 3) says how independently an agent acts, as the profile
-  [`autonomy/v0.1`](/profiles/autonomy/v0.1/) defines it; the agent then lists that profile.
+  [`autonomy/v0.2`](/profiles/autonomy/v0.2/) defines it; the agent then lists that profile.
 - **People:** use a pseudonym as the name. An identity subject must not be an e-mail address (section 12). An actor that signs gets
 its key with `--public-key`, see [Sign bundles and passports](/sign/).
 
@@ -109,7 +109,7 @@ ois record decision --gate evidence-revocation --subject "$EVIDENCE" --by "$QE" 
   the digests of the build and of its inputs with the passport's subjects.
 - For the **well-known gates** of specification section 4.6, the subject and the outcome are
   checked. A merge decision takes code, and a release takes a build. An evidence revocation is always
-  `rejected` and states its rationale (R11).
+  `rejected` and states its rationale (R11), and so is the withdrawal of a delegation.
 - Intent approvals are written by `ois intent approve`, which also seals the intent.
 - **A decision an agent makes** names its models with `--model`, as an artifact does (R19).
 
@@ -131,11 +131,26 @@ ois record decision --gate merge --subject "$COMMIT" --outcome passed --by "$DEV
   against it (rule R18) and writes nothing outside of it:
 
   ```
-  ois record: R18: delegation https://ois.acme.example/decisions/dev-agent-v2.1-delegation-7bcd43d09146 does not grant the gate release
+  ois record: R18: delegation https://ois.acme.example/decisions/dev-agent-v2.1-delegation-2055ced2bd1a does not grant the gate release
+  ```
+
+- **To withdraw a delegation** before it ends, record a decision with the gate
+  `delegation-revocation` and the reason:
+
+  ```bash
+  ois record decision --gate delegation-revocation --subject "$MAY" --by "$PO" \
+    --rationale "Dev Agent 2.1 is replaced by 2.2"
+  ```
+
+  Decisions made before keep their authority. A decision made under the delegation from then on is
+  refused:
+
+  ```
+  ois record: R18: delegation https://ois.acme.example/decisions/dev-agent-v2.1-delegation-2055ced2bd1a was withdrawn at 2026-12-30T16:31:09Z by https://ois.acme.example/decisions/dev-agent-v2.1-delegation-2055ced2bd1a-delegation-revocation-c4580a9a4b8e, no later than this decision
   ```
 
 - A delegation is made by another actor than the one it names, and a delegate cannot pass its
-  authority on. The profile [`regulated/v0.2`](/profiles/regulated/v0.2/) keeps intent approvals
+  authority on. The profile [`regulated/v0.3`](/profiles/regulated/v0.3/) keeps intent approvals
   and release decisions with people, with or without a delegation.
 
 ## Findings
