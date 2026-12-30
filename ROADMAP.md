@@ -12,7 +12,7 @@ Last updated: 2026-12-30.
   `regulated/v0.3` and `autonomy/v0.2`. Versions 0.1 and 0.2 stay published and frozen.
 - Reference tools: `ois-tools` for Python (PyPI, container image) and the validator for Node.js
   (npm), both for version 0.3 since `ois-tools` 0.19 on PyPI and 0.6 on npm. Their changelogs list
-  the releases.
+  the releases. Since 0.19.1 each release of the Python package carries a signed Quality Passport.
 - Guides in English and German on [openintentschema.io](https://openintentschema.io).
 
 ## Before 1.0
@@ -23,33 +23,24 @@ From 1.0, minor versions only add optional fields, so these have to be settled f
 
 - Proof of derivation: how a producer shows that a test's `context` is complete.
 - Runtime attestation: how a runtime proves that it recorded a context faithfully.
+- R5 and builds (found with the passport of the tools, not yet in Appendix C): R5 compares the
+  producer of a test with that of its subject. If the subject is a build, that is the pipeline, and
+  the rule does not see who wrote the code among the build's `inputs`. To be settled by an RFC.
 
 **Practice:**
 
 - A second design partner round on version 0.3: several intents per run, delegation and its
   withdrawal, reworded criteria, models as actors, declared coverage.
-- Level 3 in real pipelines: signed passports are little tried. First step: the tools
-  record their own releases and publish a signed Quality Passport with each. Proposed start: one
-  intent for the validator with a criterion per integrity rule, the conformance tests as evidence,
-  the intent approved by a maintainer, and the passport signed keyless in the release workflow.
-  - To build in the tools repository, which holds no OIS records today: the intent and the actors
-    for the maintainer, the pipeline and the test suite; a JUnit report from the test run, which
-    the release workflow does not have; a way for a conformance test to name its rule as the key
-    of a criterion; and the steps that record the evidence, write the release decision, build,
-    sign and publish the passport.
-  - To decide first: (1) the tests and the code come from the same actor, so R5 allows no
-    `derivedFrom: intent` and the reference method gives an intent coverage of 0: accept that, or
-    have the tests derived from the intent by another actor; (2) who makes the release decision
-    R16 asks for, the pipeline as a tool or a maintainer for each release; (3) where the passport
-    is published, for example with a GitHub release, which the tools repository does not create
-    so far; (4) the pseudonymous actor of the maintainer who approves the intent with
-    `ois intent approve`.
+- Level 3 in real pipelines: signed passports are little tried. `ois-tools` for Python publishes one
+  with each release since 0.19.1. Next: the same for the validator for Node.js, and tests written
+  from the intent by an actor who does not know the code, because the coverage of those passports
+  is 0 as long as one agent writes code and tests.
 - The GitLab CI template of the tools is checked for its form only; run it on a GitLab instance.
 
 **Formal:**
 
 - IANA registration of the media type `application/vnd.ois+json`; a possible URN namespace.
-- The status of the profiles: `regulated` is an example, `autonomy/v0.1` a draft.
+- The status of the profiles: `regulated` is an example, `autonomy` a draft.
 - Rulesets on GitHub for the three repositories ([MAINTAINERS.md](MAINTAINERS.md)).
 
 ## Before the transfer to a foundation

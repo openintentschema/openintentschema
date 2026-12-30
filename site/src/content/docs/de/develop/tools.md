@@ -59,7 +59,7 @@ npx ois-tools validate bundle.json               # run without installing
 npm install -g ois-tools                         # or install; Node.js 24 or later
 ```
 
-In CI installiert `uses: openintentschema/tools/.github/actions/setup@v0.19.0` `ois` auf GitHub Actions, und
+In CI installiert `uses: openintentschema/tools/.github/actions/setup@v0.19.1` `ois` auf GitHub Actions, und
 `.gitlab/ci/ois.gitlab-ci.yml` im Tools-Repository ist ein Template für GitLab CI; siehe
 [Erste Schritte](/de/getting-started/#6-in-die-pipeline-einbauen).
 
@@ -87,9 +87,9 @@ Ein Paket unter einem anderen Namen oder Scope gehört nicht zum Projekt, auch w
 
 ```bash
 uvx pypi-attestations@0.0.32 verify pypi --repository https://github.com/openintentschema/tools \
-  pypi:ois_tools-0.19.0-py3-none-any.whl
+  pypi:ois_tools-0.19.1-py3-none-any.whl
 npm audit signatures        # in a project that installed ois-tools
-gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.19.0 --owner openintentschema
+gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.19.1 --owner openintentschema
 ```
 
 Der erste Befehl prüft die Attestierung von PyPI und schlägt für ein anderswo gebautes Paket fehl;
@@ -101,8 +101,69 @@ GitHub-Konto prüft cosign dieselbe Attestierung und nennt den Workflow, der das
 cosign verify-attestation --type https://slsa.dev/provenance/v1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github\.com/openintentschema/tools/\.github/workflows/release\.yml@refs/tags/v' \
-  ghcr.io/openintentschema/ois-tools:0.19.0
+  ghcr.io/openintentschema/ois-tools:0.19.1
 ```
+
+### Der Passport eines Release
+
+Ab 0.19.1 halten die Werkzeuge für Python ihre eigenen Releases fest: Jeder
+[GitHub-Release](https://github.com/openintentschema/tools/releases) enthält Wheel und sdist, wie
+sie auf PyPI liegen, `SHA256SUMS` und einen signierten Quality Passport. Er ist ein Beispiel aus einer
+echten Pipeline und ein weiterer Weg, einen Download zu prüfen. Mit cosign 3 oder neuer:
+
+```bash
+version=0.19.1
+release=https://github.com/openintentschema/tools/releases/download/v$version
+curl -LO $release/ois_tools-$version-py3-none-any.whl
+curl -LO $release/ois-tools-$version.passport.sigstore.json
+cosign verify-blob-attestation ois_tools-$version-py3-none-any.whl \
+  --bundle ois-tools-$version.passport.sigstore.json \
+  --type https://openintentschema.io/passport/v0.3 \
+  --certificate-identity https://github.com/openintentschema/tools/.github/workflows/release.yml@refs/tags/v$version \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+`Verified OK` heisst, dass der Release-Workflow der Werkzeuge den Passport signiert hat, beim Tag
+dieser Version und für diese Datei. Ob der Passport der Spezifikation entspricht, ist eine zweite
+Frage, denn `ois validate` akzeptiert eine gültige Signatur jeder Identität und sagt nicht, wer
+signiert hat:
+
+```bash
+uvx --from 'ois-tools[sigstore]' ois trust update --output trusted_root.json
+uvx --from 'ois-tools[sigstore]' ois validate ois-tools-$version.passport.sigstore.json --trusted-root trusted_root.json
+```
+
+```
+ois-tools-0.19.1.passport.sigstore.json: conforms
+```
+
+Bei 0.19.1 sagt der Passport aus:
+
+| Was | Wer | Record |
+| --- | --- | --- |
+| 22 Kriterien für den Validator, eines pro Regel und eines für ein konformes Dokument | geschrieben von einem Agenten, freigegeben vom Maintainer | Intent und `intent-approval` |
+| Code und Konformitätstests | derselbe Agent, mit den beteiligten Modellen | Artefakte der Art `code` und `test` |
+| Wheel, sdist und `SHA256SUMS` | der Release-Workflow | Artefakte der Art `build` |
+| Die Tests gegen das Wheel sind bestanden, für jedes Kriterium | der Release-Workflow | 22 Evidence-Records |
+| Dieser Build darf veröffentlicht werden | der Maintainer, indem er den Job freigibt, der auf PyPI veröffentlicht | `release`-Entscheid |
+
+Die Intent Coverage ist 0, obwohl jeder Test bestanden ist. Für jedes Kriterium, hier das erste:
+
+```bash
+uvx --from 'ois-tools[sigstore]' ois coverage ois-tools-$version.passport.sigstore.json --trusted-root trusted_root.json
+```
+
+```
+https://openintentschema.io/records/tools/intents/validator@1#R1  not covered
+    https://openintentschema.io/records/tools/evidence/R1-5f9e16e74e4e: derivedFrom is unknown
+```
+
+`derivedFrom` wäre `intent`, wenn jemand anderes als der Autor des Codes die Tests geschrieben hätte,
+und zwar nur aus den Kriterien. Hier hat ein Agent beides geschrieben, darum steht im Passport
+`unknown`, und die [Referenzmethode](/de/methods/basic-intent-coverage/v0.3/) zählt kein Ergebnis als
+unabhängig.
+
+### Ein Paket melden
 
 Melde ein Paket, das sich als Teil des Projekts ausgibt, vertraulich, wie es die
 [Sicherheitsrichtlinie](https://github.com/openintentschema/tools/security/policy) beschreibt.
