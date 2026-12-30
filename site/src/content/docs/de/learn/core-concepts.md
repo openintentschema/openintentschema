@@ -44,8 +44,10 @@ Alle Regeln stehen in [Abschnitt 5](/de/specification/relationships-and-integrit
 
 Nichts wird gelöscht. Ein freigegebenes Intent ändert sich nur durch eine neue Version; Evidence
 für eine ältere Version zählt für eine neuere nur, wenn das Kriterium unverändert ist, was ein
-Digest zeigt ([Abschnitt 6.3](/de/specification/identifiers-versioning-and-digests/)). Falsche
-Evidence wird durch eine Entscheidung widerrufen, und Findings werden durch neue Records ersetzt.
+Digest zeigt, oder wenn die freigegebene neue Version mit `restates` festhält, dass sich nur die
+Formulierung geändert hat ([Abschnitt 6.3](/de/specification/identifiers-versioning-and-digests/)).
+Falsche Evidence und Delegationen werden durch eine Entscheidung widerrufen, und Findings werden
+durch neue Records ersetzt.
 
 ## Konformitätslevel
 

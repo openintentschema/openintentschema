@@ -42,9 +42,10 @@ All rules are in [section 5](/specification/relationships-and-integrity-rules/).
 ## Versions and history
 
 Nothing is deleted. An approved intent changes only by a new version; evidence for an older
-version counts for a newer one only if the criterion is unchanged, which a digest shows
+version counts for a newer one only if the criterion is unchanged, which a digest shows, or if the
+approved new version says with `restates` that only its wording changed
 ([section 6.3](/specification/identifiers-versioning-and-digests/)). Wrong evidence is revoked by
-a decision, and findings are superseded by new records.
+a decision, a delegation is withdrawn by one, and findings are superseded by new records.
 
 ## Conformance levels
 

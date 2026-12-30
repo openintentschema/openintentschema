@@ -23,7 +23,7 @@ with the site (`src/styles/custom.css`), the specification split into one page p
 | Pages | Source |
 | --- | --- |
 | `/`, `/getting-started/`, `/approve-intents/`, `/link-tests/`, `/measure/`, `/gherkin-cucumber/`, `/record/`, `/build-a-passport/`, `/sign/`, `/privacy/`, `/learn/…`, `/develop/…` | `src/content/docs/`, written for the site; German under `src/content/docs/de/` |
-| `/passport/v0.2/`, `/methods/basic-intent-coverage/v0.2/` and their `v0.1` pages | `src/content/docs/`, written for the site |
+| `/passport/v0.3/`, `/methods/basic-intent-coverage/v0.3/` and their pages of earlier versions | `src/content/docs/`, written for the site |
 | `/specification/…` | the current version in `spec-versions.json`, one page per `##` section; frozen versions under `/specification/v<version>/` |
 | `/community/…` | `../GOVERNANCE.md`, `../MAINTAINERS.md`, and `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` in `../.github/` |
 | `/conformance/`, `/profiles/…` | `../fixtures/README.md`, `../profiles/**/README.md` |
@@ -81,8 +81,8 @@ a banner that points to the current one.
 
 ## Versioned URLs never change
 
-`/schema/v0.2/…`, `/passport/v0.2/` and `/methods/basic-intent-coverage/v0.2/`, like their `v0.1`
-counterparts and the profile pages, are identifiers that records refer to (RFC #6). Once
+`/schema/v0.3/…`, `/passport/v0.3/` and `/methods/basic-intent-coverage/v0.3/`, like their earlier
+versions and the profile pages, are identifiers that records refer to (RFC #6). Once
 published, their meaning does not change: a correction gets a new version and a new URL. The
 pages of an earlier version stay, with a note that names the current one.
 

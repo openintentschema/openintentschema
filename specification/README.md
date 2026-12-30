@@ -1,6 +1,6 @@
 # specification
 
-- `ois-spec-v0.2-draft6.md`: Open Intent Schema Specification v0.2, working draft 6 (see its
+- `ois-spec-v0.3-draft7.md`: Open Intent Schema Specification v0.3, working draft 7 (see its
   change history). Licensed under CC BY 4.0 (`../LICENSE-docs`).
 - `archive/`: earlier drafts as published, frozen; the website shows them under
   `/specification/v<version>/`.

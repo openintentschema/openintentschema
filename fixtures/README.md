@@ -10,9 +10,9 @@ manifest.json            every fixture with its description and expected reports
 valid/                   inputs that conform: no violation (warnings may be expected)
 invalid/schema/          inputs that break Appendix B
 invalid/signature/       DSSE envelopes and Sigstore bundles whose signature does not hold
-invalid/<rule>/          inputs that trigger one rule of section 5, R1 to R19
-invalid/regulated/<P…>/  inputs that break one rule of the regulated profile (profiles/regulated/v0.2)
-invalid/autonomy/<A…>/   inputs that break one rule of the autonomy profile (profiles/autonomy/v0.1)
+invalid/<rule>/          inputs that trigger one rule of section 5, R1 to R21
+invalid/regulated/<P…>/  inputs that break one rule of the regulated profile (profiles/regulated/v0.3)
+invalid/autonomy/<A…>/   inputs that break one rule of the autonomy profile (profiles/autonomy/v0.2)
 keys/                    public test keys and the Sigstore trusted root the verifier trusts
 sigstore/                input for keyless signing and the recorded Sigstore bundle
 generate.py              builds all of the above
@@ -27,7 +27,7 @@ the Sigstore trusted roots listed in `trustedRoots` as what it trusts.
 
 ```json
 {
-  "ois": "0.2",
+  "ois": "0.3",
   "trustedKeys": ["keys/agent-runtime.pub", "keys/ci-recorder.pub", "keys/passport-issuer.pub"],
   "trustedRoots": ["keys/sigstore-public-good.trusted_root.json"],
   "fixtures": [
@@ -48,8 +48,23 @@ reported, the path and the message are up to the validator. A fixture conforms w
 holds no violation.
 
 `rule` is `schema` for Appendix B, `signature` for DSSE envelopes and Sigstore bundles (section
-8.3), `R1` to `R19` for section 5 (section 11.1) and `<profile>/<rule>` for a profile. `level` is `violation`,
+8.3), `R1` to `R21` for section 5 (section 11.1) and `<profile>/<rule>` for a profile. `level` is `violation`,
 `warning` or `info` (section 11.1).
+
+`coverage` is there for a passport whose release decision satisfies R16 and that has a criterion in
+scope: the values the reference method of Appendix D gives with the trusted keys and roots above,
+rounded to four decimal places. Entries without `subject` are for all intents of the passport
+together; a passport that lists several also has the values of each, with `subject`:
+
+```json
+"coverage": [
+  { "name": "intentCoverage", "value": 0.6667 },
+  { "name": "intentCoverage", "value": 0.5, "subject": "https://ois.acme.example/intents/INT-142@1" }
+]
+```
+
+They are what the records show, not what the passport declares: an implementation can test its
+computation with them, also where R21 has nothing to compare.
 
 Most fixtures are unsigned, so every one whose records carry a `context` expects the R12 warning
 for self-declared context. In the signed fixtures, R12 stays silent where the recorder signed.
@@ -63,10 +78,11 @@ the specification disagree, the specification wins and the fixtures are wrong.
 records to each other and are checked within a bundle or a passport (`predicate.records`). The
 fixtures do not use `predicate.bundles`.
 
-**References** are the Ref-typed fields: `producedBy`, `models` and `supersedes` (intent);
+**References** are the Ref-typed fields: `producedBy`, `models`, `supersedes` and the `restates` of a
+criterion (intent);
 `producedBy`, `models`, `inputs`, `context`, `contextRecordedBy` (artifact); `criterion`, `test`,
 `subject`, `inputs`, `recordedBy` (evidence); `subject`, `decidedBy`, `models`, `authority`,
-`evidence` (decision); `criterion`, `intent`, `subject`, `reportedBy`, `resolvedBy`, `supersedes`
+`evidence` (decision); the `subject` of a measurement in `measures` or `assessments`; `criterion`, `intent`, `subject`, `reportedBy`, `resolvedBy`, `supersedes`
 (finding); `intents`, `scope`, `issuedBy` (passport predicate). URIs such as `source`,
 `location`, `run`, `ticket` or `policy.id` are not references. Neither are the entries of
 `grants.subjects` and `grants.models` on a delegation: they say what the delegation covers, are
@@ -87,7 +103,7 @@ unresolved reference is reported once, under R10 (record missing) or R2 (criteri
 | R1 | info | That decision's `decidedBy` is not a human actor. |
 | R2 | violation | A criterion reference whose intent version resolves, but which has no criterion with that `key`. |
 | R3 | violation | Evidence `test` resolves to an artifact of a kind other than `test`, or `subject` to one other than `code` or `build`. |
-| R4 | violation | Evidence with `derivedFrom: intent` whose test artifact has no `context`, a `context` with an artifact of kind `code`, or a `context` that includes neither the criterion reference nor an intent version reference that covers it. A version other than the evidence's covers it only if its criterion with the same `key` has the same digest. |
+| R4 | violation | Evidence with `derivedFrom: intent` whose test artifact has no `context`, a `context` with an artifact of kind `code`, or a `context` that includes neither the criterion reference nor an intent version reference that covers it. A version other than the evidence's covers it only if its criterion with the same `key` has the same digest, or if it is an earlier one whose criterion carries over (section 6.3): in one or several steps, each an equal digest or a `restates` that meets R20. |
 | R5 | violation | Evidence with `derivedFrom: intent` whose test and subject have `producedBy` actors with the same `id`, in any version. |
 | R8 | warning | Evidence `inputs` include a dataset classified `production`. |
 | R9 | info | A decision with outcome `waived` whose `decidedBy` is not human. The MUST (rationale) is in Appendix B. |
@@ -101,10 +117,16 @@ unresolved reference is reported once, under R10 (record missing) or R2 (criteri
 | R16 | violation | A passport without a decision with gate `release`, outcome `approved` or `passed`, whose `subject` is an artifact of kind `build` that covers every entry of the statement's `subject`. An entry is covered when one of its digests equals the digest of the same algorithm of that build artifact or of an artifact its `inputs` list; inputs of inputs do not count. Two release decisions that each cover a part do not add up. |
 | R17 | violation | An intent `digest` or criterion `digest` whose `sha256` differs from the value computed by section 6.4, with the statement of a criterion in its normal form. |
 | R18 | violation | A decision with `authority` that resolves to a decision which is not a delegation with outcome `approved`, whose `subject` differs from the decision's `decidedBy` as written, whose `grants.gates` lack the decision's `gate`, whose `grants.subjects` are present and lack the decision's `subject`, whose `grants.models` are present and lack an entry of the decision's `models`, whose `decidedAt` is later than the decision's, or whose `grants.validUntil` is earlier than it. Also a delegation that carries `authority`, whose `subject` resolves to a record that is not an actor, or whose `decidedBy` and `subject` name actors with the same `id`. An `authority` that does not resolve is R10's concern. |
-| R18 | info | A delegation whose `decidedBy` is not a human actor. |
+| R18 | violation | A decision with `authority` whose delegation is the `subject` of a decision with gate `delegation-revocation` with a `decidedAt` that is not later than the decision's; at the same moment the delegation no longer holds. Also a `delegation-revocation` whose `subject` resolves to anything but a decision with gate `delegation`. Its rationale and outcome, and that it carries no `authority`, are in Appendix B. |
+| R18 | info | A delegation or a `delegation-revocation` whose `decidedBy` is not a human actor. |
 | R19 | violation | An entry of `models` on an intent, an artifact or a decision that resolves to an actor of a kind other than `model`. An artifact whose `producedBy`, or a decision whose `decidedBy`, resolves to an actor of kind `agent` and that lists no `models`. An intent without `models` is not reported. |
+| R20 | violation | A `restates` that names another `key`, another intent, or the same or a later version, or that resolves to a criterion with another `kind` or another `target`. Two targets are compared as JSON values, a missing one equals only a missing one. A `restates` that does not resolve is the concern of R10 or R2. |
+| R20 | info | A `restates` that meets the rule but resolves to a criterion with the same digest. |
+| R21 | violation | An entry of the predicate's `assessments` with the method URI of Appendix D and a name the appendix does not define, a `subject` that is not one of the passport's `intents`, or a `value` that is not a number or does not agree with the computed value: they differ by more than half a unit of the last declared decimal place, counted as two places at least and four at most. Compare exactly or with a small tolerance: at a tie, such as 0.37 for 0.375, the value agrees. Without a criterion in scope no value agrees. `assessments` of decisions are not compared. |
+| R21 | info | An entry `intentCoverageAttested` in a passport that is not signed or whose signatures are not all verified. An entry with another fault, an unknown name or `subject`, is a violation all the same. |
 
-R6 and R7 are not checked (section 5) and have no fixtures. The parts of R9 and R11 that
+R21 is skipped where R16 is violated. R6 and R7 are not checked (section 5) and have no fixtures of
+their own; that evidence is stale shows in the coverage of a passport. The parts of R9 and R11 that
 Appendix B already enforces are fixtures under `invalid/schema/`.
 
 ## Signatures
@@ -159,8 +181,8 @@ self-declared, as for an unsigned document.
 A document is checked against a profile when one of its records lists the profile's URI in
 `profiles`; the profile's rules then apply to the whole document, as for the core rules, unless
 a rule names the records it applies to. A validator that does not know a profile ignores it. The
-fixtures cover the example profile [regulated/v0.2](../profiles/regulated/v0.2/), whose rule IDs
-are `regulated/P1` to `regulated/P4`, and the profile [autonomy/v0.1](../profiles/autonomy/v0.1/)
+fixtures cover the example profile [regulated/v0.3](../profiles/regulated/v0.3/), whose rule IDs
+are `regulated/P1` to `regulated/P4`, and the profile [autonomy/v0.2](../profiles/autonomy/v0.2/)
 with `autonomy/A1` (level violation):
 
 | Rule | What the fixtures expect |
@@ -187,4 +209,6 @@ uv run fixtures/generate.py --check   # what CI runs
 ```
 
 `--check` fails if a file is out of date or stray, if a fixture outside `invalid/schema/` breaks
-the schema, or if one inside it does not.
+the schema or one inside it does not, or if a passport's declared coverage does not give the R21
+reports the fixture expects. `generate.py` computes the reference method on its own, independently
+of any validator.

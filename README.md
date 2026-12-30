@@ -16,7 +16,7 @@ pipeline into OIS records in about 15 minutes.
 
 ## Status
 
-Specification v0.2, working draft 6, open for discussion with design partners (see the change
+Specification v0.3, working draft 7, open for discussion with design partners (see the change
 history in the specification). Any part may change before 1.0. [ROADMAP.md](ROADMAP.md) lists what is
 open before 1.0 and before the transfer to a foundation.
 
@@ -38,7 +38,7 @@ Producers claim a level: Level 1 Observe (emit records for existing outputs), Le
 Intent-aware (read intents, record complete context), Level 3 Attested (signed bundles and
 passports, verifiable identity).
 
-A validator checks the schema and the integrity rules R1–R19 of section 5 and reports each
+A validator checks the schema and the integrity rules R1–R21 of section 5 and reports each
 problem with its rule and level. The conformance fixtures are the test suite it must pass.
 
 The reference tools, one command `ois` with the validator (`ois validate`) and the tools that
