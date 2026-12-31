@@ -88,6 +88,32 @@ ois coverage passport.dsse.json --trusted-key keys/
 | der Envelope hat keine Signatur oder den falschen Payload-Typ | Verletzung `[signature]` |
 | der Schlüssel gehört nicht zu den vertrauenswürdigen | Warnung `[signature]`: sie kann nicht geprüft werden; Info `[R21]`, wenn der Passport eine bestätigte Abdeckung deklariert, die dann nicht verglichen wird |
 
+Die Ausgabe nennt jeden Schlüssel, der signiert hat, hier den Herausgeber und die Agent-Runtime:
+
+```
+passport.dsse.json: signed with key 2ae920078aed33a3ec4bd4e0482f482063fca397e0694d8398dccf12594ca8f1
+passport.dsse.json: signed with key da459126cb4bfbc3a484a7b8471f17ce27f8d11f08435a1cbebb53093c91bdfe
+```
+
+Ein vertrauenswürdiger Schlüssel sagt, dass eine Signatur echt ist, nicht, dass der Richtige signiert
+hat. Sag, wen du erwartest und für welche Datei; der Befehl endet mit 1, wenn eines davon nicht
+stimmt:
+
+```bash
+ois validate passport.dsse.json --trusted-key keys/ \
+  --signer "$(ois key id issuer.pub)" --artifact dist/billing-2026.10.4.tar.gz
+```
+
+`--signer` lässt sich wiederholen, und jeder angegebene muss signiert haben. War ein anderer Schlüssel
+erwartet, steht es in der Ausgabe:
+
+```
+passport.dsse.json: expected signer key 1adde9db393930c9c70437f117568763a89bcd71bdfc74ac15255e47fbba79fe did not sign it
+```
+
+Das ist keine Verletzung der Spezifikation, darum gilt der Passport in `--format json` weiterhin als
+konform; dort steht es unter `unmet`.
+
 Ein Dokument kann einen Prüfer nie dazu bringen, einem Schlüssel zu vertrauen: Schlüssel kommen nur
 vom Prüfer. Tausche öffentliche Schlüssel so aus wie andere Vertrauensanker, zum Beispiel in deiner
 Partnervereinbarung oder in einem Repository, das du kontrollierst.
@@ -124,7 +150,7 @@ permissions:
   id-token: write        # the workflow's identity for Sigstore
   attestations: write    # store the attestation with the repository
 steps:
-  - uses: openintentschema/tools/.github/actions/setup@v0.19.3
+  - uses: openintentschema/tools/.github/actions/setup@v0.20.1
   - id: passport
     run: |
       ois passport build .ois/ --release-name billing --release-version "$VERSION" \
@@ -152,8 +178,13 @@ Vertrauenswurzel (Sigstore rotiert ab und zu seine Schlüssel, aktualisiere sie 
 ```bash
 pip install 'ois-tools[sigstore]'                     # the container image includes it
 ois trust update --output trusted_root.json          # through TUF, the only command with network
-ois validate passport.sigstore.json --trusted-root trusted_root.json
+ois validate passport.sigstore.json --trusted-root trusted_root.json \
+  --signer "https://token.actions.githubusercontent.com=https://github.com/acme/billing/.github/workflows/release.yml@refs/tags/v$VERSION" \
+  --artifact dist/billing-$VERSION.tar.gz
 ```
+
+Von der öffentlichen Instanz bekommt jeder ein Zertifikat, darum ist `--signer AUSSTELLER=SUBJECT` hier
+noch wichtiger als bei Schlüsseln: Es nennt den einen Workflow, dessen Signatur zählt.
 
 `gh attestation trusted-root > trusted_root.jsonl` liefert dasselbe, dazu die Wurzel von GitHubs
 eigener Instanz, die für private Repositories signiert. Für die eigene Instanz einer Organisation:

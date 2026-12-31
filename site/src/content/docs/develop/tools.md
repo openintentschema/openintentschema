@@ -59,7 +59,7 @@ npx ois-tools validate bundle.json               # run without installing
 npm install -g ois-tools                         # or install; Node.js 24 or later
 ```
 
-In CI, `uses: openintentschema/tools/.github/actions/setup@v0.19.3` installs `ois` on GitHub Actions, and
+In CI, `uses: openintentschema/tools/.github/actions/setup@v0.20.1` installs `ois` on GitHub Actions, and
 `.gitlab/ci/ois.gitlab-ci.yml` in the tools repository is a template for GitLab CI; see
 [Getting started](/getting-started/#6-add-it-to-your-pipeline).
 
@@ -87,9 +87,9 @@ A package under another name or scope is not part of the project, even if it car
 
 ```bash
 uvx pypi-attestations@0.0.32 verify pypi --repository https://github.com/openintentschema/tools \
-  pypi:ois_tools-0.19.3-py3-none-any.whl
+  pypi:ois_tools-0.20.1-py3-none-any.whl
 npm audit signatures        # in a project that installed ois-tools
-gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.19.3 --owner openintentschema
+gh attestation verify oci://ghcr.io/openintentschema/ois-tools:0.20.1 --owner openintentschema
 ```
 
 The first command checks the PyPI attestation and fails for a package built elsewhere; the second
@@ -101,7 +101,7 @@ verifies the same attestation and names the workflow that built the image:
 cosign verify-attestation --type https://slsa.dev/provenance/v1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github\.com/openintentschema/tools/\.github/workflows/release\.yml@refs/tags/v' \
-  ghcr.io/openintentschema/ois-tools:0.19.3
+  ghcr.io/openintentschema/ois-tools:0.20.1
 ```
 
 ### The passport of a release
@@ -111,48 +111,54 @@ Each GitHub release ([Python](https://github.com/openintentschema/tools/releases
 [Node.js](https://github.com/openintentschema/tools-js/releases)) carries the package as published on
 PyPI or npm, `SHA256SUMS` and a signed Quality Passport. The text of the release shows what the
 passport states: who did what, and each requirement with its result. It is an example from a real
-pipeline and one more way to check a download. With cosign 3 or later, for the wheel:
+pipeline and one more way to check a download, here the wheel:
 
 ```bash
-version=0.19.3
+version=0.20.1
 release=https://github.com/openintentschema/tools/releases/download/v$version
+workflow=https://github.com/openintentschema/tools/.github/workflows/release.yml@refs/tags/v$version
 curl -LO $release/ois_tools-$version-py3-none-any.whl
 curl -LO $release/ois-tools-$version.passport.sigstore.json
+uvx --from 'ois-tools[sigstore]' ois trust update --output trusted_root.json
+uvx --from 'ois-tools[sigstore]' ois validate ois-tools-$version.passport.sigstore.json \
+  --trusted-root trusted_root.json \
+  --signer "https://token.actions.githubusercontent.com=$workflow" \
+  --artifact ois_tools-$version-py3-none-any.whl
+```
+
+```
+ois-tools-0.20.1.passport.sigstore.json: signed by https://github.com/openintentschema/tools/.github/workflows/release.yml@refs/tags/v0.20.1 (https://token.actions.githubusercontent.com)
+ois-tools-0.20.1.passport.sigstore.json: conforms
+```
+
+The exit code is 0 only if the passport conforms to the specification, the release workflow of the
+tools signed it at the tag of this version, and it names this file. Without `--signer` any valid
+signature is accepted, whoever made it. A program should not be the only one to vouch for itself, so
+[cosign](https://docs.sigstore.dev/cosign/) 3 or later, from another project, checks signer and file
+independently and answers `Verified OK`:
+
+```bash
 cosign verify-blob-attestation ois_tools-$version-py3-none-any.whl \
   --bundle ois-tools-$version.passport.sigstore.json \
   --type https://openintentschema.io/passport/v0.3 \
-  --certificate-identity https://github.com/openintentschema/tools/.github/workflows/release.yml@refs/tags/v$version \
+  --certificate-identity $workflow \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-```
-
-`Verified OK` says that the release workflow of the tools signed the passport, at the tag of this
-version and for this file. Whether the passport conforms to the specification is a second question,
-because `ois validate` accepts a valid signature of any identity and does not say who signed:
-
-```bash
-uvx --from 'ois-tools[sigstore]' ois trust update --output trusted_root.json
-uvx --from 'ois-tools[sigstore]' ois validate ois-tools-$version.passport.sigstore.json --trusted-root trusted_root.json
-```
-
-```
-ois-tools-0.19.3.passport.sigstore.json: conforms
 ```
 
 The same for the npm package, which another repository signs:
 
 ```bash
-version=0.6.2
+version=0.7.1
+workflow=https://github.com/openintentschema/tools-js/.github/workflows/release.yml@refs/tags/v$version
 npm pack ois-tools@$version
 curl -LO https://github.com/openintentschema/tools-js/releases/download/v$version/ois-tools-$version.passport.sigstore.json
-cosign verify-blob-attestation ois-tools-$version.tgz \
-  --bundle ois-tools-$version.passport.sigstore.json \
-  --type https://openintentschema.io/passport/v0.3 \
-  --certificate-identity https://github.com/openintentschema/tools-js/.github/workflows/release.yml@refs/tags/v$version \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-npx ois-tools validate ois-tools-$version.passport.sigstore.json --trusted-root trusted_root.json
+npx ois-tools validate ois-tools-$version.passport.sigstore.json \
+  --trusted-root trusted_root.json \
+  --signer "https://token.actions.githubusercontent.com=$workflow" \
+  --artifact ois-tools-$version.tgz
 ```
 
-In 0.19.3 the passport states:
+In 0.20.1 the passport states:
 
 | What | Who | Record |
 | --- | --- | --- |
@@ -170,7 +176,7 @@ uvx --from 'ois-tools[sigstore]' ois coverage ois-tools-$version.passport.sigsto
 
 ```
 https://openintentschema.io/records/tools/intents/validator@1#R1  not covered
-    https://openintentschema.io/records/tools/evidence/R1-975fa352eb38: derivedFrom is unknown
+    https://openintentschema.io/records/tools/evidence/R1-bf2ca43cc2ee: derivedFrom is unknown
 ```
 
 `derivedFrom` would be `intent` if someone other than the author of the code had written the
@@ -212,7 +218,9 @@ list the profile.
 
 A signed document is verified with the public keys passed as `--trusted-key`, a Sigstore bundle against the trusted
 roots passed as `--trusted-root`; a recorded context is attested when its recorder signed (R12).
-See [Sign bundles and passports](/sign/).
+Each verified signer is shown. `--signer` says who has to have signed and `--artifact` which file the
+passport has to be about; what is not met gives exit code 1 and is no violation. See
+[Sign bundles and passports](/sign/#4-verify).
 
 
 ### With Node.js

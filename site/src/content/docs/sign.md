@@ -85,6 +85,31 @@ ois coverage passport.dsse.json --trusted-key keys/
 | the envelope has no signature, or the wrong payload type | violation `[signature]` |
 | the key is not among the trusted ones | warning `[signature]`: it cannot be checked; info `[R21]` if the passport declares attested coverage, which is then not compared |
 
+The output names each key that signed, here the issuer and the agent runtime:
+
+```
+passport.dsse.json: signed with key 2ae920078aed33a3ec4bd4e0482f482063fca397e0694d8398dccf12594ca8f1
+passport.dsse.json: signed with key da459126cb4bfbc3a484a7b8471f17ce27f8d11f08435a1cbebb53093c91bdfe
+```
+
+A trusted key says that a signature is genuine, not that the right actor signed. Say whom you expect,
+and for which file; the command then exits with 1 unless both hold:
+
+```bash
+ois validate passport.dsse.json --trusted-key keys/ \
+  --signer "$(ois key id issuer.pub)" --artifact dist/billing-2026.10.4.tar.gz
+```
+
+`--signer` can be repeated, and each one given has to have signed. If another key was expected, the
+output says so:
+
+```
+passport.dsse.json: expected signer key 1adde9db393930c9c70437f117568763a89bcd71bdfc74ac15255e47fbba79fe did not sign it
+```
+
+This is no violation of the specification, so the passport still counts as conforming in
+`--format json`, which lists it under `unmet`.
+
 A document can never make a verifier trust a key: keys come from the verifier only. Exchange
 public keys the way you exchange other trust anchors, for example in your partner agreement or a
 repository you control.
@@ -121,7 +146,7 @@ permissions:
   id-token: write        # the workflow's identity for Sigstore
   attestations: write    # store the attestation with the repository
 steps:
-  - uses: openintentschema/tools/.github/actions/setup@v0.19.3
+  - uses: openintentschema/tools/.github/actions/setup@v0.20.1
   - id: passport
     run: |
       ois passport build .ois/ --release-name billing --release-version "$VERSION" \
@@ -149,8 +174,13 @@ keys now and then, so refresh it):
 ```bash
 pip install 'ois-tools[sigstore]'                     # the container image includes it
 ois trust update --output trusted_root.json          # through TUF, the only command with network
-ois validate passport.sigstore.json --trusted-root trusted_root.json
+ois validate passport.sigstore.json --trusted-root trusted_root.json \
+  --signer "https://token.actions.githubusercontent.com=https://github.com/acme/billing/.github/workflows/release.yml@refs/tags/v$VERSION" \
+  --artifact dist/billing-$VERSION.tar.gz
 ```
+
+Anyone can get a certificate from the public instance, so `--signer ISSUER=SUBJECT` matters even more
+here than with keys: it names the one workflow whose signature counts.
 
 `gh attestation trusted-root > trusted_root.jsonl` gives the same, plus the root of GitHub's own
 instance, which signs for private repositories. An organization's own instance:

@@ -35,11 +35,8 @@ From 1.0, minor versions only add optional fields, so these have to be settled f
   packages publish one with each release. Next: tests written from the intent by an actor who does
   not know the code, because the coverage of those passports is 0 as long as one agent writes code
   and tests.
-- Approving an intent with a click: today a person runs `ois intent approve` in a terminal. To be
-  designed: the pipeline waits at an environment on GitHub, and the approval given there becomes the
-  `intent-approval` decision, as it already does for a release.
-- `ois validate` accepts a valid signature of any identity. It could report whether the signer is
-  the actor in `issuedBy`; until then cosign has to check that.
+- An intent of the tools is approved by merging its pull request since `ois-tools` 0.20. The next
+  version of the intent will be the first one approved that way.
 - The GitLab CI template of the tools is checked for its form only; run it on a GitLab instance.
 
 **Formal:**
