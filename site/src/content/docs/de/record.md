@@ -57,12 +57,14 @@ COMMIT=$(ois record artifact --commit . --kind code --produced-by "$DEV" --model
 BUILD=$(ois record artifact dist/billing-2026.10.4-py3-none-any.whl --kind build \
   --location pkg:pypi/billing@2026.10.4 --produced-by "$CI" --input "$CODE")
 IMAGE=$(ois record artifact --digest sha256:4f3c2b1a… --location pkg:oci/billing \
-  --kind build --produced-by "$CI")
+  --kind build --produced-by "$CI" --input "$COMMIT")
 ```
 
 - **Eine Datei in Git** erhält ihren `sha256`, den Commit, den Repository-Ort
   `git+<origin>@<commit>` (ohne Zugangsdaten) und ihren Pfad. Sie muss committet und unverändert sein.
 - **Eine Datei anderswo**, etwa ein gebautes Paket, braucht `--location`. Empfohlen ist eine Package URL.
+- **Ein Build** nennt mit `--input`, woraus er entstand, bis hin zum Code. Sein eigener Produzent ist
+  die Pipeline, nur so findet ein Leser also heraus, wer den Code geschrieben hat.
 - **Ein Commit** (`--commit`) oder ein bekannter Digest (`--digest`, zum Beispiel ein Image in einer
   Registry) braucht keine Datei. Ein Commit wird nach seinem Origin-Repository benannt, daher ist die
   ID in jedem Klon und im Container-Image dieselbe.

@@ -22,9 +22,11 @@ Die Befehle setzen voraus, dass `ois` installiert und `OIS_NAMESPACE` gesetzt is
   laufen ([Tests mit Kriterien verknüpfen](/de/link-tests/#2-den-build-vor-dem-testlauf-erfassen)):
 
   ```bash
+  DEV=$(ois record actor --kind human --name dev-3a8e)
+  COMMIT=$(ois record artifact --commit . --kind code --produced-by "$DEV")
   CI=$(ois record actor --kind tool --name "CI build" --version 7)
   BUILD=$(ois record artifact dist/billing-2026.10.4-py3-none-any.whl --kind build \
-    --location pkg:pypi/billing@2026.10.4 --produced-by "$CI")
+    --location pkg:pypi/billing@2026.10.4 --produced-by "$CI" --input "$COMMIT")
   RM=$(ois record actor --kind human --name release-manager-1d2e)
   ISSUER=$(ois record actor --kind tool --name "Passport issuer" --version 1)
   ```
@@ -70,9 +72,9 @@ Teil fest, und das Release als Build, der sie als `--input` aufführt:
 
 ```bash
 API=$(ois record artifact --digest sha256:4f3c2b1a… --location pkg:oci/billing-api \
-  --kind build --produced-by "$CI")
+  --kind build --produced-by "$CI" --input "$COMMIT")
 WEB=$(ois record artifact --digest sha256:9a8b7c6d… --location pkg:oci/billing-web \
-  --kind build --produced-by "$CI")
+  --kind build --produced-by "$CI" --input "$COMMIT")
 RELEASE=$(ois record artifact dist/release.json --kind build \
   --location pkg:generic/billing@2026.10.4 --produced-by "$CI" --input "$API" --input "$WEB")
 

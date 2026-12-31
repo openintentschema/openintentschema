@@ -95,14 +95,21 @@ damit sich jeder Test seiner Datei zuordnen lässt; der eigene JSON-Bericht von 
 ## 2. Den Build vor dem Testlauf erfassen
 
 Evidence zählt für einen Build nur, wenn sie nach der Erfassung des Builds beobachtet wurde.
-Erfasse das Build-Artefakt direkt nach dem Bauen, und den Actor, der die Tests geschrieben hat:
+Erfasse das Build-Artefakt direkt nach dem Bauen, mit dem Commit, aus dem es entstand, und den
+Actor, der die Tests geschrieben hat:
 
 ```bash
+DEV=$(ois record actor --kind human --name dev-3a8e)
+COMMIT=$(ois record artifact --commit . --kind code --produced-by "$DEV")
 CI=$(ois record actor --kind tool --name "CI build" --version 7)
 BUILD=$(ois record artifact dist/billing-2026.10.4-py3-none-any.whl --kind build \
-  --location pkg:pypi/billing@2026.10.4 --produced-by "$CI")
+  --location pkg:pypi/billing@2026.10.4 --produced-by "$CI" --input "$COMMIT")
 QE=$(ois record actor --kind human --name qe-2c9d)
 ```
+
+Die Pipeline hat den Build erzeugt, aber seinen Code nicht geschrieben; `--input` führt zu dem, der
+es getan hat. War es ein Agent, nenne seine Modelle mit `--model`
+([Artefakte](/de/record/#artefakte)).
 
 ## 3. Den Lauf aufzeichnen
 
@@ -164,7 +171,9 @@ Test geschrieben wurde, und stützt sich deshalb auf das, was festgehalten ist:
   dessen, was gelaufen ist.
 
 Wenn Tests und Subject vom selben Actor stammen oder ein festgehaltener Kontext Code enthält, sagt
-die Evidence `unknown`, und der Grund wird gemeldet.
+die Evidence `unknown`, und der Grund wird gemeldet. Der Produzent eines Builds ist
+die Pipeline, die Prüfung sieht also nicht, wer den Code darin geschrieben hat: Lass
+`--written-from-intent` weg, wenn einer von ihnen die Tests geschrieben hat.
 
 ## 5. Mehrere Intents in einer Testsuite
 

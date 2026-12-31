@@ -91,14 +91,20 @@ can be traced to its file; Jest's own JSON report has it.
 ## 2. Record the build before the tests run
 
 Evidence counts for a build only if it was observed after the build was recorded. Record the
-build artifact right after building it, and the actor who wrote the tests:
+build artifact right after building it, with the commit it was made from, and the actor who wrote
+the tests:
 
 ```bash
+DEV=$(ois record actor --kind human --name dev-3a8e)
+COMMIT=$(ois record artifact --commit . --kind code --produced-by "$DEV")
 CI=$(ois record actor --kind tool --name "CI build" --version 7)
 BUILD=$(ois record artifact dist/billing-2026.10.4-py3-none-any.whl --kind build \
-  --location pkg:pypi/billing@2026.10.4 --produced-by "$CI")
+  --location pkg:pypi/billing@2026.10.4 --produced-by "$CI" --input "$COMMIT")
 QE=$(ois record actor --kind human --name qe-2c9d)
 ```
+
+The pipeline produced the build but did not write its code, so `--input` leads a reader to who did.
+If that was an agent, name its models with `--model` ([Artifacts](/record/#artifacts)).
 
 ## 3. Record the run
 
@@ -154,7 +160,9 @@ so it relies on what has been recorded:
 - **Without either**, evidence says `derivedFrom: unknown`: honest, and still a record of what ran.
 
 If the tests and the subject were produced by the same actor, or a recorded context includes
-code, the evidence says `unknown` and the reason is reported.
+code, the evidence says `unknown` and the reason is reported. The producer of a build is the
+pipeline, so this check does not see the authors of the code in it: leave out
+`--written-from-intent` if one of them wrote the tests.
 
 ## 5. Several intents in one test suite
 
