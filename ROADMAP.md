@@ -23,9 +23,9 @@ From 1.0, minor versions only add optional fields, so these have to be settled f
 
 - Proof of derivation: how a producer shows that a test's `context` is complete.
 - Runtime attestation: how a runtime proves that it recorded a context faithfully.
-- R5 and builds (found with the passport of the tools, not yet in Appendix C): R5 compares the
-  producer of a test with that of its subject. If the subject is a build, that is the pipeline, and
-  the rule does not see who wrote the code among the build's `inputs`. To be settled by an RFC.
+- The code behind a build: [RFC #23](https://github.com/openintentschema/openintentschema/issues/23),
+  open for comment until 14 January 2027 at least. It changes R5, R14 and the diverse variant of
+  Appendix D, and is planned for version 0.4, with what the design partner round brings by then.
 
 **Practice:**
 
